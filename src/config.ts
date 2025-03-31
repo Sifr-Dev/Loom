@@ -1,0 +1,259 @@
+import { configError, LoomError } from "./errors.ts";
+
+export const CONFIG_SCHEMA = "loom/config@1";
+
+export type TriggerConfig =
+  | { kind: "vercel"; urlEnv: string }
+  | { kind: "github-dispatch"; repo: string; eventType: string; tokenEnv: string }
+  | { kind: "webhook"; urlEnv: string; secretEnv: string | null };
+
+export type WebhookConfig = {
+  /** HTTP path served by `loom serve`. */
+  path: string;
+  /** Name of the environment variable holding the HMAC secret. Never the secret. */
+  secretEnv: string;
+  /** Seconds of clock skew accepted in signed-timestamp mode. */
+  toleranceSeconds: number;
+  /** Rejected requests above this many bytes. */
+  maxBodyBytes: number;
+};
+
+export type WatchConfig = {
+  intervalSeconds: number;
+};
+
+export type LoomConfig = {
+  schema: typeof CONFIG_SCHEMA;
+  /** Public repositories, `owner/name`. */
+  repos: string[];
+  /** Branches whose pushes are considered deploy-relevant. */
+  branches: string[];
+  /** How many releases per repository to include. */
+  releases: number;
+  includeLatestCommit: boolean;
+  /** Old repository id -> new repository id, for renames. */
+  aliases: Record<string, string>;
+  store: string;
+  githubBaseUrl: string;
+  triggers: TriggerConfig[];
+  webhook: WebhookConfig;
+  watch: WatchConfig;
+};
+
+export const DEFAULT_CONFIG: LoomConfig = {
+  schema: CONFIG_SCHEMA,
+  repos: [],
+  branches: ["main"],
+  releases: 5,
+  includeLatestCommit: true,
+  aliases: {},
+  store: ".loom",
+  githubBaseUrl: "https://api.github.com",
+  triggers: [],
+  webhook: {
+    path: "/webhook",
+    secretEnv: "LOOM_WEBHOOK_SECRET",
+    toleranceSeconds: 300,
+    maxBodyBytes: 1_048_576,
+  },
+  watch: { intervalSeconds: 60 },
+};
+
+const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+const REPO_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
+
+/** Validates `owner/name` and rejects path tricks. */
+export function isRepoName(value: string): boolean {
+  if (value.length > 140 || value.includes("..") || value.includes("//")) return false;
+  const parts = value.split("/");
+  if (parts.length !== 2) return false;
+  const [owner, repo] = parts as [string, string];
+  return OWNER_PATTERN.test(owner) && REPO_PATTERN.test(repo) && repo !== "." && repo !== "..";
+}
+
+/** Normalises `owner/name` for case-insensitive comparison (GitHub names are case-insensitive). */
+export function repoKey(value: string): string {
+  return value.toLowerCase();
+}
+
+function expectObject(value: unknown, path: string): Record<string, unknown> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw configError(`${path} must be an object`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function expectString(value: unknown, path: string): string {
+  if (typeof value !== "string" || value.length === 0) {
+    throw configError(`${path} must be a non-empty string`);
+  }
+  return value;
+}
+
+function expectBoolean(value: unknown, path: string): boolean {
+  if (typeof value !== "boolean") throw configError(`${path} must be a boolean`);
+  return value;
+}
+
+function expectInt(value: unknown, path: string, min: number, max: number): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+    throw configError(`${path} must be an integer between ${min} and ${max}`);
+  }
+  return value;
+}
+
+function parseTriggers(value: unknown): TriggerConfig[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw configError("triggers must be an array");
+  return value.map((raw, index) => {
+    const path = `triggers[${index}]`;
+    const item = expectObject(raw, path);
+    const kind = expectString(item["kind"], `${path}.kind`);
+    switch (kind) {
+      case "vercel":
+        return { kind, urlEnv: expectString(item["urlEnv"], `${path}.urlEnv`) };
+      case "github-dispatch": {
+        const repo = expectString(item["repo"], `${path}.repo`);
+        if (!isRepoName(repo)) throw configError(`${path}.repo must be owner/name`);
+        return {
+          kind,
+          repo,
+          eventType: expectString(item["eventType"] ?? "loom-sync", `${path}.eventType`),
+          tokenEnv: expectString(item["tokenEnv"] ?? "GITHUB_TOKEN", `${path}.tokenEnv`),
+        };
+      }
+      case "webhook": {
+        const secretEnv = item["secretEnv"];
+        if (secretEnv !== undefined && secretEnv !== null && typeof secretEnv !== "string") {
+          throw configError(`${path}.secretEnv must be a string or null`);
+        }
+        return {
+          kind,
+          urlEnv: expectString(item["urlEnv"], `${path}.urlEnv`),
+          secretEnv: typeof secretEnv === "string" && secretEnv.length > 0 ? secretEnv : null,
+        };
+      }
+      default:
+        throw configError(`${path}.kind is unknown: ${kind}`);
+    }
+  });
+}
+
+/** Parse configuration, filling defaults and validating every field. */
+export function parseConfig(raw: unknown): LoomConfig {
+  const root = expectObject(raw, "config");
+  const merged: LoomConfig = structuredClone(DEFAULT_CONFIG);
+
+  if (root["schema"] !== undefined && root["schema"] !== CONFIG_SCHEMA) {
+    throw configError(`config.schema must be "${CONFIG_SCHEMA}"`, { found: root["schema"] });
+  }
+
+  if (root["repos"] !== undefined) {
+    if (!Array.isArray(root["repos"])) throw configError("repos must be an array of owner/name strings");
+    const seen = new Set<string>();
+    const repos: string[] = [];
+    for (const [index, entry] of root["repos"].entries()) {
+      const repo = expectString(entry, `repos[${index}]`);
+      if (!isRepoName(repo)) {
+        throw new LoomError("repo_invalid", `repos[${index}] is not a valid public repository name: ${repo}`);
+      }
+      const key = repoKey(repo);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      repos.push(repo);
+    }
+    merged.repos = repos;
+  }
+
+  if (root["branches"] !== undefined) {
+    if (!Array.isArray(root["branches"]) || root["branches"].length === 0) {
+      throw configError("branches must be a non-empty array");
+    }
+    merged.branches = root["branches"].map((entry, index) => {
+      const branch = expectString(entry, `branches[${index}]`);
+      if (branch.startsWith("refs/") || branch.includes("..")) {
+        throw configError(`branches[${index}] must be a branch name without refs/ prefix`);
+      }
+      return branch;
+    });
+  }
+
+  if (root["releases"] !== undefined) merged.releases = expectInt(root["releases"], "releases", 0, 100);
+  if (root["includeLatestCommit"] !== undefined) {
+    merged.includeLatestCommit = expectBoolean(root["includeLatestCommit"], "includeLatestCommit");
+  }
+  if (root["store"] !== undefined) {
+    const store = expectString(root["store"], "store");
+    if (store.startsWith("/") || store.includes("..")) {
+      throw configError("store must be a relative path inside the project");
+    }
+    merged.store = store;
+  }
+  if (root["githubBaseUrl"] !== undefined) {
+    const url = expectString(root["githubBaseUrl"], "githubBaseUrl");
+    const parsed = URL.canParse(url) ? new URL(url) : null;
+    if (!parsed || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
+      throw configError("githubBaseUrl must be an http(s) URL");
+    }
+    merged.githubBaseUrl = url.replace(/\/$/, "");
+  }
+
+  if (root["aliases"] !== undefined) {
+    const aliases = expectObject(root["aliases"], "aliases");
+    const out: Record<string, string> = {};
+    for (const [from, to] of Object.entries(aliases)) {
+      if (!isRepoName(from)) throw configError(`aliases key is not owner/name: ${from}`);
+      const target = expectString(to, `aliases.${from}`);
+      if (!isRepoName(target)) throw configError(`aliases.${from} is not owner/name: ${target}`);
+      if (repoKey(from) === repoKey(target)) throw configError(`aliases.${from} points at itself`);
+      out[from] = target;
+    }
+    merged.aliases = out;
+  }
+
+  merged.triggers = parseTriggers(root["triggers"]);
+
+  if (root["webhook"] !== undefined) {
+    const webhook = expectObject(root["webhook"], "webhook");
+    if (webhook["path"] !== undefined) {
+      const path = expectString(webhook["path"], "webhook.path");
+      if (!path.startsWith("/")) throw configError("webhook.path must start with /");
+      merged.webhook.path = path;
+    }
+    if (webhook["secretEnv"] !== undefined) {
+      merged.webhook.secretEnv = expectString(webhook["secretEnv"], "webhook.secretEnv");
+    }
+    if (webhook["toleranceSeconds"] !== undefined) {
+      merged.webhook.toleranceSeconds = expectInt(webhook["toleranceSeconds"], "webhook.toleranceSeconds", 0, 3600);
+    }
+    if (webhook["maxBodyBytes"] !== undefined) {
+      merged.webhook.maxBodyBytes = expectInt(webhook["maxBodyBytes"], "webhook.maxBodyBytes", 1024, 10_485_760);
+    }
+  }
+
+  if (root["watch"] !== undefined) {
+    const watch = expectObject(root["watch"], "watch");
+    if (watch["intervalSeconds"] !== undefined) {
+      merged.watch.intervalSeconds = expectInt(watch["intervalSeconds"], "watch.intervalSeconds", 1, 86_400);
+    }
+  }
+
+  return merged;
+}
+
+/** Load and validate a config file. A missing file yields defaults. */
+export async function loadConfig(path: string | null): Promise<LoomConfig> {
+  if (path === null) return structuredClone(DEFAULT_CONFIG);
+  const file = Bun.file(path);
+  if (!(await file.exists())) {
+    if (path === "loom.config.json") return structuredClone(DEFAULT_CONFIG);
+    throw configError(`config file not found: ${path}`);
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(await file.text());
+  } catch (error) {
+    throw configError(`config is not valid JSON: ${path}`, { reason: (error as Error).message });
+  }
+  return parseConfig(raw);
+}

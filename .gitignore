@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.loom/
+.loom-demo/
+.loom-verify/
+*.tsbuildinfo
+.DS_Store
+coverage/

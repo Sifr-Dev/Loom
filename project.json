@@ -1,0 +1,21 @@
+{
+  "name": "Loom",
+  "description": "Public-repository synchronization engine with deterministic snapshots, conditional GitHub fetches, signed webhooks, and change-only rebuild triggers",
+  "stack": [
+    "bun",
+    "typescript"
+  ],
+  "status": "active",
+  "primary_language": "TypeScript",
+  "license": "MIT",
+  "repository": "https://github.com/Sifr-Dev/Loom",
+  "binary": "loom",
+  "commands": [
+    "sync",
+    "watch",
+    "serve",
+    "diff",
+    "verify",
+    "snapshot"
+  ]
+}
