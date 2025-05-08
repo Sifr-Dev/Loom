@@ -1,0 +1,34 @@
+{
+  "schema": "loom/config@1",
+  "repos": [
+    "Sifr-Dev/Stele",
+    "Sifr-Dev/Loom"
+  ],
+  "branches": [
+    "main"
+  ],
+  "releases": 3,
+  "includeLatestCommit": true,
+  "aliases": {},
+  "store": ".loom",
+  "triggers": [
+    {
+      "kind": "vercel",
+      "urlEnv": "VERCEL_DEPLOY_HOOK_URL"
+    },
+    {
+      "kind": "webhook",
+      "urlEnv": "LOOM_WEBHOOK_URL",
+      "secretEnv": "LOOM_WEBHOOK_SECRET"
+    }
+  ],
+  "webhook": {
+    "path": "/webhook",
+    "secretEnv": "LOOM_WEBHOOK_SECRET",
+    "toleranceSeconds": 300,
+    "maxBodyBytes": 1048576
+  },
+  "watch": {
+    "intervalSeconds": 60
+  }
+}
