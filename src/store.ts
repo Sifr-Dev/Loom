@@ -70,9 +70,9 @@ export class SnapshotStore {
     this.root = root;
   }
 
-  static async open(root: string): Promise<SnapshotStore> {
+  static async open(root: string, options: { create?: boolean } = {}): Promise<SnapshotStore> {
     const store = new SnapshotStore(root);
-    await ensureDir(store.objectsDir);
+    if (options.create !== false) await ensureDir(store.objectsDir);
     return store;
   }
 

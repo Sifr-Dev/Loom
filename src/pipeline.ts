@@ -133,7 +133,8 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
   const store = options.store;
   let cache: ResponseCache | null | undefined = options.cache;
   if (cache === undefined) {
-    cache = await FileCache.open(store.cachePath);
+    // A dry run must not touch the store at all, cache included.
+    cache = options.dryRun ? new MemoryCache() : await FileCache.open(store.cachePath);
   }
 
   const computed = await computeSnapshot({ ...options, cache });

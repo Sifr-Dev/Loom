@@ -53,7 +53,7 @@ function parseSignatureHeader(header: string): { algorithm: string; hex: string 
   if (separator <= 0) return null;
   const algorithm = header.slice(0, separator).trim().toLowerCase();
   const hex = header.slice(separator + 1).trim();
-  if (!/^[0-9a-f]{64}$/.test(hex)) return null;
+  if (algorithm.length === 0 || hex.length === 0) return null;
   return { algorithm, hex };
 }
 
@@ -73,6 +73,7 @@ export function verifySignature(options: VerifyOptions): VerifyResult {
   const parsed = parseSignatureHeader(header);
   if (parsed === null) return { valid: false, reason: "malformed signature header" };
   if (parsed.algorithm !== "sha256") return { valid: false, reason: `unsupported algorithm: ${parsed.algorithm}` };
+  if (!/^[0-9a-f]{64}$/.test(parsed.hex)) return { valid: false, reason: "malformed signature header" };
 
   let message: Uint8Array | string = options.body;
   let timestamp: number | null = null;
