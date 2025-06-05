@@ -13,7 +13,7 @@ export async function runVerifyCommand(ctx: CliContext, flags: Record<string, Fl
   const json = isSet(flags, "json");
   try {
     const { config } = await configFrom(ctx, flags);
-    const store = await storeFrom(ctx, flags, config);
+    const store = await storeFrom(ctx, flags, config, { create: false });
     const report = await store.verify();
 
     if (json) {

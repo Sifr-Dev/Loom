@@ -68,9 +68,10 @@ export async function storeFrom(
   ctx: CliContext,
   flags: Record<string, FlagValue>,
   config: LoomConfig,
+  options: { create?: boolean } = {},
 ): Promise<SnapshotStore> {
   const root = resolve(ctx.cwd, flag(flags, "store") ?? config.store);
-  return SnapshotStore.open(root);
+  return SnapshotStore.open(root, options);
 }
 
 export function fixtureFrom(ctx: CliContext, flags: Record<string, FlagValue>): string | null {
