@@ -21,9 +21,9 @@ export async function runSyncCommand(ctx: CliContext, flags: Record<string, Flag
   const json = isSet(flags, "json");
   try {
     const { config } = await configFrom(ctx, flags);
-    const store = await storeFrom(ctx, flags, config);
-    const fixture = fixtureFrom(ctx, flags);
     const dryRun = isSet(flags, "dry-run");
+    const store = await storeFrom(ctx, flags, config, { create: !dryRun });
+    const fixture = fixtureFrom(ctx, flags);
 
     const outcome = await runSync({
       config,
