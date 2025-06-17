@@ -245,7 +245,7 @@ $ curl -s localhost:8787/healthz
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 121 tests, 8 files
+bun test               # 122 tests, 8 files
 bun run build          # bundles src/cli.ts to dist/cli.js
 bun run demo:determinism
 bun run verify         # all of the above plus a fixture sync

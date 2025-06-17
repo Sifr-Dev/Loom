@@ -201,6 +201,18 @@ describe("snapshot store", () => {
     expect(report.problems.join(" ")).toContain("snapshot-present");
   });
 
+  test("verify reports a structurally invalid payload instead of throwing", async () => {
+    const store = await freshStore();
+    const snapshot = buildSnapshot(payload([repo()]));
+    await store.commit(snapshot, { source: snapshot.payload.source });
+    await writeFile(store.objectPath(snapshot.id), '{"tampered":true}', "utf8");
+
+    const report = await store.verify();
+    expect(report.ok).toBe(false);
+    expect(report.problems.join(" ")).toContain("snapshot-schema");
+    expect(report.problems.join(" ")).toContain("snapshot-order");
+  });
+
   test("refuses to store credential-shaped values", async () => {
     const store = await freshStore();
     let caught: unknown;
