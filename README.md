@@ -1,5 +1,9 @@
 # Loom
 
+<img src="assets/negative-mark.svg" alt="Negative" width="64" height="64">
+
+**English** | [العربية](README.ar.md)
+
 Public-repository synchronization engine. Loom reads public GitHub state into a
 deterministic, content-addressed snapshot and triggers a rebuild only when that
 state actually changed.
