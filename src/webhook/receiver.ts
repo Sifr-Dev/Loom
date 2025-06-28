@@ -27,6 +27,8 @@ export type WebhookReceiverOptions = {
   secrets: string | readonly string[];
   deliveries: DeliveryLog;
   branches?: readonly string[];
+  /** Treat a push to the repository's own default branch as watched. */
+  branchDiscovery?: boolean;
   mode?: SignatureMode;
   toleranceSeconds?: number;
   maxBodyBytes?: number;
@@ -55,6 +57,7 @@ export class WebhookReceiver {
   readonly #secrets: string[];
   readonly #deliveries: DeliveryLog;
   readonly #branches: string[];
+  readonly #branchDiscovery: boolean;
   readonly #mode: SignatureMode;
   readonly #toleranceSeconds: number;
   readonly #maxBodyBytes: number;
@@ -68,6 +71,7 @@ export class WebhookReceiver {
     if (this.#secrets.length === 0) throw new Error("WebhookReceiver requires at least one secret");
     this.#deliveries = options.deliveries;
     this.#branches = [...(options.branches ?? [])];
+    this.#branchDiscovery = options.branchDiscovery ?? true;
     this.#mode = options.mode ?? "github";
     this.#toleranceSeconds = options.toleranceSeconds ?? 300;
     this.#maxBodyBytes = options.maxBodyBytes ?? 1_048_576;
@@ -213,7 +217,13 @@ export class WebhookReceiver {
         const branch = ref.slice("refs/heads/".length);
         const forced = payload["forced"] === true;
         const deleted = payload["deleted"] === true;
-        if (this.#branches.length > 0 && !this.#branches.includes(branch)) {
+        const repoRecord = record(payload["repository"]);
+        const defaultBranch = repoRecord ? str(repoRecord["default_branch"]) : null;
+        const watched =
+          this.#branches.length === 0 ||
+          this.#branches.includes(branch) ||
+          (this.#branchDiscovery && defaultBranch !== null && defaultBranch === branch);
+        if (!watched) {
           return this.#decision("ignored", `branch ${branch} is not watched`, { ...base, ref });
         }
         const reason = `${deleted ? "branch deleted" : "push"}${forced ? " (forced)" : ""} on ${branch}`;

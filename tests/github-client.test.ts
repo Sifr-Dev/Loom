@@ -19,6 +19,7 @@ function clientFor(mock: MockServer, overrides: Record<string, unknown> = {}): G
     maxRetries: 3,
     retryBaseMs: 1,
     retryMaxMs: 4,
+    random: () => 1,
     ...overrides,
   });
 }
@@ -211,6 +212,7 @@ describe("retries and rate limits", () => {
     expect(parseRateLimit(headers)).toEqual({
       limit: 5000,
       remaining: 4998,
+      used: null,
       resetAt: new Date(1764000000 * 1000).toISOString(),
       retryAfterSeconds: null,
     });
@@ -223,6 +225,7 @@ describe("retries and rate limits", () => {
       sleep: async () => {},
       maxRetries: 2,
       retryBaseMs: 1,
+      random: () => 1,
       fetch: async () => {
         calls += 1;
         if (calls === 1) throw new Error("connection reset");

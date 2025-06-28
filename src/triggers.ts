@@ -4,10 +4,13 @@ import { LoomError } from "./errors.ts";
 import { redactUrl } from "./secrets.ts";
 import { signBody } from "./webhook/signature.ts";
 import type { FetchLike } from "./github/client.ts";
+import { combineSignals } from "./concurrency.ts";
 
 export const TRIGGER_SCHEMA = "loom/trigger@1";
 export const TRIGGER_EVENT_HEADER = "X-Loom-Event";
 export const TRIGGER_SIGNATURE_HEADER = "X-Loom-Signature-256";
+export const TRIGGER_DELIVERY_HEADER = "X-Loom-Delivery";
+export const TRIGGER_ATTEMPT_HEADER = "X-Loom-Attempt";
 
 export type TriggerEnv = Record<string, string | undefined>;
 
@@ -17,6 +20,10 @@ export type TriggerContext = {
   dryRun: boolean;
   fetch?: FetchLike;
   timeoutMs?: number;
+  /** Stable per-snapshot key so a consumer can make dispatches idempotent. */
+  idempotencyKey?: string;
+  attempt?: number;
+  signal?: AbortSignal;
   logger?: (message: string, detail?: Record<string, unknown>) => void;
 };
 
@@ -57,9 +64,11 @@ export function publicPlan(plan: TriggerPlan): PublicTriggerPlan {
   return rest;
 }
 
-export function triggerPayload(diff: DiffResult): Record<string, unknown> {
+export function triggerPayload(diff: DiffResult, context: Partial<TriggerContext> = {}): Record<string, unknown> {
   return {
     schema: TRIGGER_SCHEMA,
+    delivery: context.idempotencyKey ?? null,
+    attempt: context.attempt ?? null,
     snapshot: diff.to,
     previousSnapshot: diff.from,
     changed: diff.changed,
@@ -74,13 +83,21 @@ function envValue(env: TriggerEnv, name: string): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
+function deliveryHeaders(context: TriggerContext): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (context.idempotencyKey) headers[TRIGGER_DELIVERY_HEADER] = context.idempotencyKey;
+  if (context.attempt !== undefined) headers[TRIGGER_ATTEMPT_HEADER] = String(context.attempt);
+  return headers;
+}
+
 /**
  * Resolve triggers into concrete requests without performing them. Secrets are
  * read from the environment by name and never copied into the returned plan.
  */
 export function planTriggers(configs: readonly TriggerConfig[], context: TriggerContext): TriggerPlan[] {
   const env = context.env ?? process.env;
-  const body = JSON.stringify(triggerPayload(context.diff));
+  const body = JSON.stringify(triggerPayload(context.diff, context));
+  const delivery = deliveryHeaders(context);
 
   return configs.map((config, index) => {
     const base = { index, kind: config.kind, method: "POST" as const, body };
@@ -92,7 +109,7 @@ export function planTriggers(configs: readonly TriggerConfig[], context: Trigger
           ...base,
           url,
           target: url ? redactUrl(url) : `<${config.urlEnv}>`,
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...delivery },
           body: null,
           requiresEnv: config.urlEnv,
           ready: url !== null,
@@ -110,10 +127,11 @@ export function planTriggers(configs: readonly TriggerConfig[], context: Trigger
             accept: "application/vnd.github+json",
             authorization: token ? "Bearer <redacted>" : "<missing>",
             "x-github-api-version": "2025-01-06",
+            ...delivery,
           },
           body: JSON.stringify({
             event_type: config.eventType,
-            client_payload: triggerPayload(context.diff),
+            client_payload: triggerPayload(context.diff, context),
           }),
           requiresEnv: config.tokenEnv,
           ready: token !== null,
@@ -127,6 +145,7 @@ export function planTriggers(configs: readonly TriggerConfig[], context: Trigger
           "content-type": "application/json",
           "user-agent": "loom-sync/0.1",
           [TRIGGER_EVENT_HEADER]: "loom.snapshot",
+          ...delivery,
         };
         if (secret) headers[TRIGGER_SIGNATURE_HEADER] = signBody(secret, body);
         const missing = url === null ? config.urlEnv : config.secretEnv && secret === null ? config.secretEnv : null;
@@ -202,7 +221,7 @@ export async function dispatchPlan(plans: readonly TriggerPlan[], context: Trigg
         method: "POST",
         headers,
         body: plan.body,
-        signal: AbortSignal.timeout(context.timeoutMs ?? 15_000),
+        signal: combineSignals([context.signal, AbortSignal.timeout(context.timeoutMs ?? 15_000)]),
       });
       const ok = response.status >= 200 && response.status < 300;
       context.logger?.("trigger dispatched", { kind: plan.kind, target: plan.target, status: response.status });
