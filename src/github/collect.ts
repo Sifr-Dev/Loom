@@ -3,6 +3,7 @@ import type { GitHubClient } from "./client.ts";
 import type { HeadSnapshot, ReleaseSnapshot, RepoSnapshot, SnapshotError, SnapshotPayload } from "../types.ts";
 import { LoomError, describeError } from "../errors.ts";
 import { SNAPSHOT_SCHEMA } from "../types.ts";
+import { mapLimitSettled } from "../concurrency.ts";
 
 export type CollectOptions = {
   client: GitHubClient;
@@ -12,6 +13,11 @@ export type CollectOptions = {
   includeLatestCommit?: boolean;
   /** Keep going when a repository fails, recording the failure in `errors`. */
   tolerateErrors?: boolean;
+  /** Previous payload, used to retain a good copy when a fetch fails. */
+  previous?: SnapshotPayload | null;
+  /** Maximum repository fan-out. GitHub limits are per token, not per socket. */
+  concurrency?: number;
+  signal?: AbortSignal;
   logger?: (message: string, detail?: Record<string, unknown>) => void;
 };
 
@@ -82,7 +88,7 @@ function parseHead(value: unknown): HeadSnapshot | null {
 async function collectRepo(options: CollectOptions, requested: string): Promise<RepoSnapshot> {
   const { client } = options;
   const metaResponse = await client.get<unknown>(`/repos/${requested}`);
-  if (metaResponse.status !== 200 && metaResponse.body === null) {
+  if (metaResponse.body === null) {
     throw new LoomError("github_error", `no repository metadata for ${requested}`, { repo: requested });
   }
   const meta = record(metaResponse.body);
@@ -92,6 +98,8 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
     });
   }
   const identity = assertPublicRepo(requested, meta);
+  // The default branch is authoritative. A repository that uses `master` must
+  // not silently miss head updates just because the config lists `main`.
   const defaultBranch = text(meta["default_branch"], "main") ?? "main";
 
   const languagesResponse = await client.get<unknown>(`/repos/${requested}/languages`);
@@ -100,8 +108,8 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
   const releases: ReleaseSnapshot[] = [];
   const wanted = Math.max(0, Math.min(100, options.releases ?? 0));
   if (wanted > 0) {
-    const response = await client.get<unknown>(`/repos/${requested}/releases?per_page=${wanted}`);
-    for (const entry of list(response.body)) {
+    const response = await client.getAll<unknown>(`/repos/${requested}/releases?per_page=${wanted}`);
+    for (const entry of response.items) {
       const release = parseRelease(entry);
       if (release && !release.draft) releases.push(release);
     }
@@ -149,23 +157,63 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
   };
 }
 
-/** Read public GitHub state for every configured repository into one payload. */
+/**
+ * Read public GitHub state for every configured repository into one payload.
+ *
+ * Failure is per repository. With tolerance enabled, a failed repository is
+ * either carried forward from the previous good payload (so a transient 502 is
+ * never mistaken for a deletion) or reported as missing. Without a previous
+ * copy the error is recorded and the repository is omitted; the pipeline sees
+ * no diff and therefore commits and deploys nothing.
+ */
 export async function collectSnapshot(options: CollectOptions): Promise<SnapshotPayload> {
+  const requests = options.repos.map((repo) => assertRepoRequest(repo));
+  const previous = new Map<string, RepoSnapshot>();
+  for (const repo of options.previous?.repos ?? []) previous.set(repo.id.toLowerCase(), repo);
+
+  const settled = await mapLimitSettled(
+    requests,
+    options.concurrency ?? 4,
+    (repo) => collectRepo(options, repo),
+    options.signal,
+  );
+
   const repos: RepoSnapshot[] = [];
   const errors: SnapshotError[] = [];
-  const requests = options.repos.map((repo) => assertRepoRequest(repo));
+  let hardFailure: LoomError | null = null;
 
-  for (const repo of requests) {
-    try {
-      repos.push(await collectRepo(options, repo));
-    } catch (error) {
-      const failure = describeError(error);
-      if (!options.tolerateErrors) throw error;
-      errors.push({ repo: repo.toLowerCase(), code: failure.code, message: failure.message });
-      options.logger?.("repo failed; recorded and skipped", { repo, code: failure.code });
+  settled.forEach((result, index) => {
+    const requested = requests[index] as string;
+    const key = requested.toLowerCase();
+    if (result.ok) {
+      repos.push(result.value);
+      return;
     }
-  }
+    const failure = describeError(result.error);
+    if (!options.tolerateErrors) {
+      hardFailure ??=
+        result.error instanceof LoomError ? result.error : new LoomError("github_error", failure.message);
+      return;
+    }
+    const retained = previous.get(key);
+    if (retained) repos.push(structuredClone(retained));
+    errors.push({
+      repo: key,
+      code: failure.code,
+      message: failure.message,
+      ...(retained ? { retained: true } : {}),
+    });
+    options.logger?.("repo failed; recorded", {
+      repo: requested,
+      code: failure.code,
+      retained: Boolean(retained),
+    });
+  });
 
+  if (hardFailure) throw hardFailure;
+
+  // Keep the declared order so `source.repos` stays a function of config, not
+  // of which request happened to finish first.
   return {
     schema: SNAPSHOT_SCHEMA,
     source: {
