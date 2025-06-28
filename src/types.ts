@@ -48,6 +48,8 @@ export type SnapshotError = {
   repo: string;
   code: string;
   message: string;
+  /** True when the previous good copy of this repository was kept instead of deletion. */
+  retained?: boolean;
 };
 
 export type SnapshotSource = {

@@ -57,3 +57,37 @@ export function redactToken(token: string | null | undefined): string {
   if (!token) return "<none>";
   return token.length <= 8 ? "…" : `${token.slice(0, 4)}…`;
 }
+
+/**
+ * Replace credential-shaped substrings in free text (error messages, logs).
+ * The replacement names the pattern only; the matched bytes never survive.
+ */
+export function redactText(text: string): string {
+  let output = text;
+  for (const { name, pattern } of SECRET_PATTERNS) {
+    pattern.lastIndex = 0;
+    output = output.replace(pattern, `<redacted:${name}>`);
+  }
+  // URL userinfo is never needed in a diagnostic.
+  output = output.replace(/(https?:\/\/)[^/@\s]+@/g, "$1<redacted>@");
+  return output;
+}
+
+/** Redact every string value of a log detail object, recursively. */
+export function redactDetail(value: unknown, depth = 0): unknown {
+  if (depth > 6) return "<depth>";
+  if (typeof value === "string") return redactText(value);
+  if (Array.isArray(value)) return value.map((item) => redactDetail(item, depth + 1));
+  if (value !== null && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (/token|secret|authorization|password/i.test(key)) {
+        out[key] = "<redacted>";
+      } else {
+        out[key] = redactDetail(item, depth + 1);
+      }
+    }
+    return out;
+  }
+  return value;
+}
