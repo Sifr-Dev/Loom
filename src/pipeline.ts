@@ -6,9 +6,9 @@ import { GitHubClient, type FetchLike } from "./github/client.ts";
 import { FileCache, MemoryCache, type ResponseCache } from "./github/cache.ts";
 import { createFixtureTransport, type FixtureFile, type FixtureTransport } from "./github/fixture.ts";
 import { buildSnapshot } from "./snapshot.ts";
-import type { Manifest, SnapshotStore } from "./store.ts";
+import { OUTBOX_SCHEMA, type Manifest, type Outbox, type SnapshotStore } from "./store.ts";
 import { dispatchTriggers, type PublicTriggerPlan, type TriggerEnv, type TriggerResult } from "./triggers.ts";
-import type { Snapshot, SnapshotPayload, SnapshotStats } from "./types.ts";
+import type { Snapshot, SnapshotError, SnapshotPayload, SnapshotStats } from "./types.ts";
 import { snapshotStats } from "./types.ts";
 
 export type Logger = (message: string, detail?: Record<string, unknown>) => void;
@@ -24,6 +24,11 @@ export type SourceOptions = {
   now?: () => number;
   logger?: Logger;
   tolerateErrors?: boolean;
+  /** Previous payload for partial-failure retention. */
+  previous?: SnapshotPayload | null;
+  /** Repository fan-out bound. */
+  concurrency?: number;
+  signal?: AbortSignal;
 };
 
 export type ComputedSnapshot = {
@@ -33,6 +38,7 @@ export type ComputedSnapshot = {
   fixture: FixtureTransport | null;
   cache: ResponseCache;
   stats: SnapshotStats;
+  cacheRecovered: boolean;
 };
 
 const FIXTURE_FILE = "responses.json";
@@ -53,7 +59,12 @@ export async function loadFixture(dir: string): Promise<{ transport: FixtureTran
   };
 }
 
-function createClient(options: SourceOptions, cache: ResponseCache, baseUrl: string, fixture: FixtureTransport | null): GitHubClient {
+function createClient(
+  options: SourceOptions,
+  cache: ResponseCache,
+  baseUrl: string,
+  fixture: FixtureTransport | null,
+): GitHubClient {
   return new GitHubClient({
     baseUrl,
     token: options.token ?? null,
@@ -62,6 +73,7 @@ function createClient(options: SourceOptions, cache: ResponseCache, baseUrl: str
     ...(options.sleep ? { sleep: options.sleep } : {}),
     ...(options.now ? { now: options.now } : {}),
     ...(options.logger ? { logger: options.logger } : {}),
+    ...(options.signal ? { signal: options.signal } : {}),
   });
 }
 
@@ -72,10 +84,7 @@ export async function computeSnapshot(options: SourceOptions): Promise<ComputedS
   }
 
   const fixture = options.fixtureDir ? await loadFixture(options.fixtureDir) : null;
-  const cache =
-    options.cache === null
-      ? new MemoryCache()
-      : options.cache ?? new MemoryCache();
+  const cache = options.cache === null ? new MemoryCache() : (options.cache ?? new MemoryCache());
   const client = createClient(options, cache, fixture?.baseUrl ?? options.config.githubBaseUrl, fixture?.transport ?? null);
 
   const payload = await collectSnapshot({
@@ -84,6 +93,9 @@ export async function computeSnapshot(options: SourceOptions): Promise<ComputedS
     releases: options.config.releases,
     includeLatestCommit: options.config.includeLatestCommit,
     ...(options.tolerateErrors ? { tolerateErrors: true } : {}),
+    ...(options.previous ? { previous: options.previous } : {}),
+    ...(options.concurrency ? { concurrency: options.concurrency } : {}),
+    ...(options.signal ? { signal: options.signal } : {}),
     ...(options.logger ? { logger: options.logger } : {}),
   });
 
@@ -95,6 +107,7 @@ export async function computeSnapshot(options: SourceOptions): Promise<ComputedS
     fixture: fixture?.transport ?? null,
     cache,
     stats: snapshotStats(snapshot.payload),
+    cacheRecovered: false,
   };
 }
 
@@ -107,86 +120,232 @@ export type RunSyncOptions = SourceOptions & {
   env?: TriggerEnv;
   dispatchFetch?: FetchLike;
   clock?: () => Date;
+  /** Cross-process store lock; the CLI enables it. */
+  lock?: boolean;
+};
+
+export type OutboxStatus = {
+  pending: boolean;
+  snapshot: string | null;
+  attempts: number;
+  nextAttemptAt: string | null;
 };
 
 export type SyncOutcome = {
-  status: "created" | "unchanged" | "would-change";
+  status: "created" | "unchanged" | "would-change" | "partial";
   snapshot: Snapshot;
   previous: Snapshot | null;
   diff: DiffResult;
   manifest: Manifest | null;
   stats: SnapshotStats;
-  triggers: { plans: PublicTriggerPlan[]; results: TriggerResult[] };
+  errors: SnapshotError[];
+  triggers: { plans: PublicTriggerPlan[]; results: TriggerResult[]; deferred: boolean };
+  outbox: OutboxStatus;
   requests: number;
   notModified: number;
+  retries: number;
+  rateLimitWaits: number;
+  durationMs: number;
   fixtureMissing: string[];
 };
+
+function nextAttempt(nowMs: number, attempts: number): string {
+  const delay = Math.min(5 * 60_000, 5_000 * 2 ** Math.max(0, attempts - 1));
+  return new Date(nowMs + delay).toISOString();
+}
 
 /**
  * One sync:
  * 1. read public state (conditional requests when a cache exists),
  * 2. diff it against the committed head,
  * 3. commit only when something actually changed,
- * 4. dispatch triggers only for committed changes.
+ * 4. write a durable outbox before dispatching, and clear it only after every
+ *    trigger acknowledges. A crash between commit and dispatch therefore
+ *    retries on the next run instead of silently losing the deploy.
  */
 export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
+  const startedAt = Date.now();
   const store = options.store;
-  let cache: ResponseCache | null | undefined = options.cache;
-  if (cache === undefined) {
-    // A dry run must not touch the store at all, cache included.
-    cache = options.dryRun ? new MemoryCache() : await FileCache.open(store.cachePath);
-  }
+  const lock = options.lock ? await store.acquireLock() : null;
+  try {
+    let cache: ResponseCache | null | undefined = options.cache;
+    let cacheRecovered = false;
+    if (cache === undefined) {
+      if (options.dryRun) {
+        // A dry run must not touch the store at all, cache included.
+        cache = new MemoryCache();
+      } else {
+        const opened = await FileCache.openWithRecovery(store.cachePath);
+        cache = opened.cache;
+        cacheRecovered = opened.recovered;
+        if (opened.quarantined) {
+          options.logger?.("http cache quarantined", { path: opened.quarantined });
+        }
+      }
+    }
 
-  const computed = await computeSnapshot({ ...options, cache });
-  const previous = await store.head();
-  const diff = diffSnapshots(previous, computed.snapshot, { aliases: options.config.aliases });
+    const previous = await store.head();
+    const computed = await computeSnapshot({ ...options, cache, previous: previous?.payload ?? null });
+    const diff = diffSnapshots(previous, computed.snapshot, { aliases: options.config.aliases });
 
-  let status: SyncOutcome["status"] = "unchanged";
-  let manifest: Manifest | null = await store.readManifest();
-  let triggers: { plans: PublicTriggerPlan[]; results: TriggerResult[] } = { plans: [], results: [] };
+    let status: SyncOutcome["status"] = "unchanged";
+    let manifest: Manifest | null = await store.readManifest();
+    let triggers: SyncOutcome["triggers"] = { plans: [], results: [], deferred: false };
+    let outbox: OutboxStatus = {
+      pending: false,
+      snapshot: null,
+      attempts: 0,
+      nextAttemptAt: null,
+    };
 
-  if (diff.changed) {
-    if (options.dryRun) {
+    const failedWithoutCopy = computed.payload.errors.some((error) => error.retained !== true);
+
+    if (diff.changed && options.dryRun) {
       status = "would-change";
       if (options.dispatch) {
-        triggers = await dispatchTriggers(options.config.triggers, {
-          diff,
-          env: options.env ?? process.env,
-          dryRun: true,
-          ...(options.logger ? { logger: options.logger } : {}),
-        });
+        triggers = {
+          ...(await dispatchTriggers(options.config.triggers, {
+            diff,
+            env: options.env ?? process.env,
+            dryRun: true,
+            ...(options.logger ? { logger: options.logger } : {}),
+          })),
+          deferred: false,
+        };
       }
-    } else {
+    } else if (diff.changed) {
       manifest = await store.commit(computed.snapshot, {
         source: computed.snapshot.payload.source,
         ...(options.clock ? { createdAt: options.clock().toISOString() } : {}),
       });
       status = "created";
+
       if (options.dispatch) {
-        triggers = await dispatchTriggers(options.config.triggers, {
+        const nowMs = options.now?.() ?? Date.now();
+        const pending: Outbox = {
+          schema: OUTBOX_SCHEMA,
+          snapshot: computed.snapshot.id,
+          previous: diff.from,
+          createdAt: new Date(nowMs).toISOString(),
+          attempts: 0,
+          nextAttemptAt: new Date(nowMs).toISOString(),
           diff,
-          env: options.env ?? process.env,
-          dryRun: false,
-          allowMissing: options.allowMissingTriggers ?? false,
-          ...(options.dispatchFetch ? { fetch: options.dispatchFetch } : {}),
-          ...(options.logger ? { logger: options.logger } : {}),
+        };
+        await store.writeOutbox(pending);
+        const result = await dispatchPendingOutbox(store, pending, options);
+        triggers = result.triggers;
+        outbox = result.outbox;
+      }
+    } else if (options.dispatch) {
+      // Unchanged state can still have a pending deploy from a crash or a
+      // failed trigger. Reconcile it without committing anything new.
+      const pending = await store.readOutbox();
+      if (pending && pending.snapshot === computed.snapshot.id) {
+        const result = await dispatchPendingOutbox(store, pending, options);
+        triggers = result.triggers;
+        outbox = result.outbox;
+      } else if (pending) {
+        options.logger?.("dropping stale outbox for a superseded snapshot", {
+          outbox: pending.snapshot,
+          head: computed.snapshot.id,
         });
+        await store.clearOutbox();
+      }
+    } else {
+      const pending = await store.readOutbox();
+      if (pending) {
+        outbox = {
+          pending: true,
+          snapshot: pending.snapshot,
+          attempts: pending.attempts,
+          nextAttemptAt: pending.nextAttemptAt,
+        };
       }
     }
+
+    if (status === "created" && failedWithoutCopy && computed.payload.errors.length > 0) {
+      // A commit with missing repositories is possible only when the config
+      // changed; report it so CI can fail loudly rather than deploy a hole.
+      status = "partial";
+    }
+
+    if (cache && "save" in cache) await cache.save();
+
+    return {
+      status,
+      snapshot: computed.snapshot,
+      previous,
+      diff,
+      manifest,
+      stats: computed.stats,
+      errors: computed.payload.errors,
+      triggers,
+      outbox,
+      requests: computed.client.stats.requests,
+      notModified: computed.client.stats.notModified,
+      retries: computed.client.stats.retries,
+      rateLimitWaits: computed.client.stats.rateLimitWaits,
+      durationMs: Date.now() - startedAt,
+      fixtureMissing: computed.fixture?.missing ?? [],
+    };
+  } finally {
+    await lock?.release();
+  }
+}
+
+async function dispatchPendingOutbox(
+  store: SnapshotStore,
+  pending: Outbox,
+  options: RunSyncOptions,
+): Promise<{ triggers: SyncOutcome["triggers"]; outbox: OutboxStatus }> {
+  const nowMs = options.now?.() ?? Date.now();
+  const next = Date.parse(pending.nextAttemptAt);
+  if (Number.isFinite(next) && next > nowMs) {
+    return {
+      triggers: { plans: [], results: [], deferred: true },
+      outbox: {
+        pending: true,
+        snapshot: pending.snapshot,
+        attempts: pending.attempts,
+        nextAttemptAt: pending.nextAttemptAt,
+      },
+    };
   }
 
-  if (cache && "save" in cache) await cache.save();
+  const result = await dispatchTriggers(options.config.triggers, {
+    diff: pending.diff,
+    env: options.env ?? process.env,
+    dryRun: false,
+    allowMissing: options.allowMissingTriggers ?? false,
+    idempotencyKey: pending.snapshot,
+    attempt: pending.attempts + 1,
+    ...(options.dispatchFetch ? { fetch: options.dispatchFetch } : {}),
+    ...(options.logger ? { logger: options.logger } : {}),
+  });
 
+  const failed = result.results.some((entry) => !entry.ok && !entry.dryRun);
+  if (!failed) {
+    await store.clearOutbox();
+    return {
+      triggers: { ...result, deferred: false },
+      outbox: { pending: false, snapshot: null, attempts: 0, nextAttemptAt: null },
+    };
+  }
+
+  const attempts = pending.attempts + 1;
+  const retry: Outbox = {
+    ...pending,
+    attempts,
+    nextAttemptAt: nextAttempt(nowMs, attempts),
+  };
+  await store.writeOutbox(retry);
   return {
-    status,
-    snapshot: computed.snapshot,
-    previous,
-    diff,
-    manifest,
-    stats: computed.stats,
-    triggers,
-    requests: computed.client.stats.requests,
-    notModified: computed.client.stats.notModified,
-    fixtureMissing: computed.fixture?.missing ?? [],
+    triggers: { ...result, deferred: true },
+    outbox: {
+      pending: true,
+      snapshot: pending.snapshot,
+      attempts,
+      nextAttemptAt: retry.nextAttemptAt,
+    },
   };
 }

@@ -1,7 +1,9 @@
 import { canonicalize } from "../canonical.ts";
-import { readJsonIfExists, writeFileAtomic } from "../fs.ts";
+import { quarantineFile, readJsonIfExists, readTextIfExists, writeFileAtomic } from "../fs.ts";
 
 export const CACHE_SCHEMA = "loom/http-cache@1";
+/** Read-only compatibility with the pre-release layout. */
+export const LEGACY_CACHE_SCHEMAS = ["loom/http-cache@0"] as const;
 
 export type CacheEntry = {
   /** Strong ETag from GitHub. */
@@ -15,8 +17,14 @@ export type CacheEntry = {
 };
 
 export type CacheFile = {
-  schema: typeof CACHE_SCHEMA;
+  schema: string;
   entries: Record<string, CacheEntry>;
+};
+
+export type CacheOpenResult = {
+  cache: FileCache;
+  recovered: boolean;
+  quarantined: string | null;
 };
 
 export interface ResponseCache {
@@ -46,10 +54,20 @@ export class MemoryCache implements ResponseCache {
   }
 }
 
+function isEntry(value: unknown): value is CacheEntry {
+  if (value === null || typeof value !== "object") return false;
+  const entry = value as Record<string, unknown>;
+  return typeof entry["etag"] === "string" && entry["etag"].length > 0 && "body" in entry;
+}
+
 /**
- * ETag cache persisted as one canonical JSON file. Keys are URLs, values are
- * the last body and its validator, so a 304 can be answered without network
- * payload and without a second request.
+ * ETag cache persisted as one JSON file. Keys are URLs, values are the last
+ * body and its validator, so a 304 can be answered without a network payload.
+ *
+ * A cache is an optimisation, never a source of truth. A corrupt or unreadable
+ * file is quarantined and replaced with an empty cache, which costs one full
+ * fetch and never blocks a sync. Schema misses are treated the same way, but
+ * only after `loom migrate` has had a chance to run.
  */
 export class FileCache implements ResponseCache {
   readonly #path: string;
@@ -62,14 +80,41 @@ export class FileCache implements ResponseCache {
   }
 
   static async open(path: string): Promise<FileCache> {
-    const file = await readJsonIfExists<CacheFile>(path);
-    const entries = new Map<string, CacheEntry>();
-    if (file && file.schema === CACHE_SCHEMA && file.entries) {
-      for (const [key, entry] of Object.entries(file.entries)) {
-        if (entry && typeof entry.etag === "string" && "body" in entry) entries.set(key, entry);
-      }
+    return (await FileCache.openWithRecovery(path)).cache;
+  }
+
+  static async openWithRecovery(path: string): Promise<CacheOpenResult> {
+    const text = await readTextIfExists(path);
+    if (text === null) {
+      return { cache: new FileCache(path, new Map()), recovered: false, quarantined: null };
     }
-    return new FileCache(path, entries);
+    let file: CacheFile | null = null;
+    try {
+      file = JSON.parse(text) as CacheFile;
+    } catch {
+      file = null;
+    }
+    const knownSchema =
+      file !== null &&
+      typeof file.schema === "string" &&
+      (file.schema === CACHE_SCHEMA || (LEGACY_CACHE_SCHEMAS as readonly string[]).includes(file.schema));
+    if (file === null || !knownSchema || file.entries === null || typeof file.entries !== "object") {
+      const quarantined = await quarantineFile(path, "corrupt-cache");
+      return { cache: new FileCache(path, new Map()), recovered: true, quarantined };
+    }
+
+    const entries = new Map<string, CacheEntry>();
+    let dropped = 0;
+    for (const [key, entry] of Object.entries(file.entries)) {
+      if (isEntry(entry)) entries.set(key, entry);
+      else dropped += 1;
+    }
+    const cache = new FileCache(path, entries);
+    if (file.schema !== CACHE_SCHEMA || dropped > 0) {
+      cache.#dirty = true;
+      await cache.save();
+    }
+    return { cache, recovered: file.schema !== CACHE_SCHEMA || dropped > 0, quarantined: null };
   }
 
   get(key: string): CacheEntry | undefined {
@@ -83,6 +128,12 @@ export class FileCache implements ResponseCache {
     }
     this.#entries.set(key, entry);
     this.#dirty = true;
+  }
+
+  delete(key: string): boolean {
+    const removed = this.#entries.delete(key);
+    if (removed) this.#dirty = true;
+    return removed;
   }
 
   async save(): Promise<void> {
@@ -114,4 +165,28 @@ export class FileCache implements ResponseCache {
     }
     return removed;
   }
+
+  /** Read without creating a cache instance; used by `loom doctor`. */
+  static async inspect(path: string): Promise<{ present: boolean; valid: boolean; entries: number; schema: string | null }> {
+    const text = await readTextIfExists(path);
+    if (text === null) return { present: false, valid: false, entries: 0, schema: null };
+    try {
+      const file = JSON.parse(text) as CacheFile;
+      const valid =
+        typeof file.schema === "string" &&
+        (file.schema === CACHE_SCHEMA || (LEGACY_CACHE_SCHEMAS as readonly string[]).includes(file.schema)) &&
+        file.entries !== null &&
+        typeof file.entries === "object";
+      return {
+        present: true,
+        valid,
+        entries: valid ? Object.values(file.entries).filter(isEntry).length : 0,
+        schema: typeof file.schema === "string" ? file.schema : null,
+      };
+    } catch {
+      return { present: true, valid: false, entries: 0, schema: null };
+    }
+  }
 }
+
+export { readJsonIfExists };
