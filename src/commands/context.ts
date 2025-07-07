@@ -5,6 +5,7 @@ import { loadConfig, type LoomConfig } from "../config.ts";
 import { configError, describeError, isLoomError, LoomError } from "../errors.ts";
 import { SnapshotStore } from "../store.ts";
 import type { Logger } from "../pipeline.ts";
+import { createLogger, parseLogFormat } from "../log.ts";
 
 export type CliContext = {
   cwd: string;
@@ -42,10 +43,8 @@ export function number(flags: Record<string, FlagValue>, name: string): number |
 
 export function loggerFor(ctx: CliContext, flags: Record<string, FlagValue>): Logger | undefined {
   if (isSet(flags, "quiet")) return undefined;
-  return (message, detail) => {
-    const suffix = detail && Object.keys(detail).length > 0 ? ` ${JSON.stringify(detail)}` : "";
-    ctx.stderr(`loom: ${message}${suffix}`);
-  };
+  const format = parseLogFormat(flag(flags, "log-format"));
+  return createLogger({ format, write: (line) => ctx.stderr(line) });
 }
 
 export async function configFrom(
