@@ -4,7 +4,20 @@ import { createHandler } from "../serve-handler.ts";
 import { DeliveryLog } from "../webhook/delivery.ts";
 import { WebhookReceiver } from "../webhook/receiver.ts";
 import type { FlagValue } from "../args.ts";
-import { isSet, flag, configFrom, fixtureFrom, loggerFor, number, out, reportFailure, storeFrom, tokenFrom, type CliContext } from "./context.ts";
+import {
+  isSet,
+  flag,
+  configFrom,
+  fixtureFrom,
+  loggerFor,
+  number,
+  out,
+  err,
+  reportFailure,
+  storeFrom,
+  tokenFrom,
+  type CliContext,
+} from "./context.ts";
 
 export const SERVE_FLAGS = {
   config: "string",
@@ -14,7 +27,11 @@ export const SERVE_FLAGS = {
   port: "number",
   host: "string",
   "secret-env": "string",
+  "poll-interval": "number",
+  "queue-depth": "number",
+  "shutdown-timeout": "number",
   quiet: "boolean",
+  "log-format": "string",
   help: "boolean",
 } as const;
 
@@ -31,12 +48,24 @@ export async function runServeCommand(ctx: CliContext, flags: Record<string, Fla
       });
     }
 
-    const deliveries = await DeliveryLog.open(store.webhookStatePath);
+    const pollInterval = number(flags, "poll-interval") ?? config.serve.pollIntervalSeconds;
+    const queueDepth = number(flags, "queue-depth") ?? config.serve.queueDepth;
+    const shutdownTimeout = number(flags, "shutdown-timeout") ?? config.serve.shutdownTimeoutSeconds;
+    config.serve.pollIntervalSeconds = Math.max(0, pollInterval);
+    config.serve.queueDepth = Math.max(1, queueDepth);
+    config.serve.shutdownTimeoutSeconds = Math.max(1, shutdownTimeout);
+
+    const opened = await DeliveryLog.openWithRecovery(store.webhookStatePath);
+    if (opened.quarantined) {
+      err(ctx, `loom serve: webhook state was corrupt; quarantined at ${opened.quarantined}`);
+    }
+    const deliveries = opened.log;
     const watched = new Set(config.repos.map((repo) => repo.toLowerCase()));
     const receiver = new WebhookReceiver({
       secrets: [secret],
       deliveries,
       branches: config.branches,
+      branchDiscovery: true,
       toleranceSeconds: config.webhook.toleranceSeconds,
       maxBodyBytes: config.webhook.maxBodyBytes,
       repoAllowed: (repo) => watched.size === 0 || watched.has(repo.toLowerCase()),
@@ -45,20 +74,23 @@ export async function runServeCommand(ctx: CliContext, flags: Record<string, Fla
 
     const fixture = fixtureFrom(ctx, flags);
     const token = tokenFrom(ctx, flags);
+    const syncOptions = {
+      config,
+      store,
+      fixtureDir: fixture,
+      token,
+      dispatch: true,
+      allowMissingTriggers: true,
+      env: ctx.env,
+      ...(logger ? { logger } : {}),
+    } as const;
+
     const handler = createHandler({
       receiver,
       config,
       store,
-      onSync: async () =>
-        runSync({
-          config,
-          store,
-          fixtureDir: fixture,
-          token,
-          dispatch: true,
-          env: ctx.env,
-          ...(logger ? { logger } : {}),
-        }),
+      onSync: () => runSync(syncOptions),
+      onPoll: () => runSync(syncOptions),
       ...(logger ? { logger } : {}),
     });
 
@@ -68,12 +100,46 @@ export async function runServeCommand(ctx: CliContext, flags: Record<string, Fla
 
     out(ctx, `loom serve: listening on http://${server.hostname}:${server.port}`);
     out(ctx, `loom serve: webhook path ${config.webhook.path}, secret from ${secretEnv}`);
-    out(ctx, `loom serve: ${config.repos.length} watched repositories, ${config.triggers.length} triggers`);
+    out(
+      ctx,
+      `loom serve: ${config.repos.length} watched repositories, ${config.triggers.length} triggers, queue depth ${config.serve.queueDepth}`,
+    );
+    if (config.serve.pollIntervalSeconds > 0) {
+      out(ctx, `loom serve: reconciling by poll every ${config.serve.pollIntervalSeconds}s`);
+    }
 
-    // Bun keeps the process alive while the server is bound.
-    if (isSet(flags, "quiet")) server.unref();
+    await new Promise<void>((resolve) => {
+      let shuttingDown = false;
+      const shutdown = (signal: string): void => {
+        if (shuttingDown) return;
+        shuttingDown = true;
+        out(ctx, `loom serve: ${signal} received, draining ${handler.queue.stats.depth} queued job(s)`);
+        handler.close();
+        void handler
+          .drain(config.serve.shutdownTimeoutSeconds * 1000)
+          .then(({ drained, stats }) => {
+            if (!drained) {
+              err(ctx, `loom serve: drain deadline reached with ${stats.depth} job(s) queued`);
+            }
+            // Stop accepting connections only after accepted work settles.
+            server.stop(drained);
+            out(ctx, `loom serve: stopped (${stats.completed} completed, ${stats.failed} failed)`);
+            resolve();
+          })
+          .catch((error: unknown) => {
+            err(ctx, `loom serve: shutdown failed: ${(error as Error).message}`);
+            server.stop(false);
+            resolve();
+          });
+      };
+      process.once("SIGTERM", () => shutdown("SIGTERM"));
+      process.once("SIGINT", () => shutdown("SIGINT"));
+    });
+
     return EXIT.ok;
   } catch (error) {
     return reportFailure(ctx, error, isSet(flags, "json"));
   }
 }
+
+void flag;

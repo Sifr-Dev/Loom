@@ -22,6 +22,15 @@ export type WatchConfig = {
   intervalSeconds: number;
 };
 
+export type ServeConfig = {
+  /** Reconciliation poll interval; 0 disables polling and relies on webhooks. */
+  pollIntervalSeconds: number;
+  /** Maximum webhook syncs waiting behind the active one. */
+  queueDepth: number;
+  /** Graceful drain deadline on SIGTERM/SIGINT. */
+  shutdownTimeoutSeconds: number;
+};
+
 export type LoomConfig = {
   schema: typeof CONFIG_SCHEMA;
   /** Public repositories, `owner/name`. */
@@ -38,6 +47,7 @@ export type LoomConfig = {
   triggers: TriggerConfig[];
   webhook: WebhookConfig;
   watch: WatchConfig;
+  serve: ServeConfig;
 };
 
 export const DEFAULT_CONFIG: LoomConfig = {
@@ -57,6 +67,7 @@ export const DEFAULT_CONFIG: LoomConfig = {
     maxBodyBytes: 1_048_576,
   },
   watch: { intervalSeconds: 60 },
+  serve: { pollIntervalSeconds: 0, queueDepth: 32, shutdownTimeoutSeconds: 30 },
 };
 
 const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
@@ -235,6 +246,29 @@ export function parseConfig(raw: unknown): LoomConfig {
     const watch = expectObject(root["watch"], "watch");
     if (watch["intervalSeconds"] !== undefined) {
       merged.watch.intervalSeconds = expectInt(watch["intervalSeconds"], "watch.intervalSeconds", 1, 86_400);
+    }
+  }
+
+  if (root["serve"] !== undefined) {
+    const serve = expectObject(root["serve"], "serve");
+    if (serve["pollIntervalSeconds"] !== undefined) {
+      merged.serve.pollIntervalSeconds = expectInt(
+        serve["pollIntervalSeconds"],
+        "serve.pollIntervalSeconds",
+        0,
+        86_400,
+      );
+    }
+    if (serve["queueDepth"] !== undefined) {
+      merged.serve.queueDepth = expectInt(serve["queueDepth"], "serve.queueDepth", 1, 10_000);
+    }
+    if (serve["shutdownTimeoutSeconds"] !== undefined) {
+      merged.serve.shutdownTimeoutSeconds = expectInt(
+        serve["shutdownTimeoutSeconds"],
+        "serve.shutdownTimeoutSeconds",
+        1,
+        600,
+      );
     }
   }
 
