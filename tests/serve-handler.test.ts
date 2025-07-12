@@ -18,13 +18,16 @@ afterEach(async () => {
   while (dirs.length > 0) await rm(dirs.pop() as string, { recursive: true, force: true });
 });
 
-async function harness(options: { onSync?: () => Promise<SyncOutcome>; failFirst?: number } = {}) {
+async function harness(
+  options: { onSync?: () => Promise<SyncOutcome>; failFirst?: number; queueDepth?: number } = {},
+) {
   const dir = tempDir("loom-serve-");
   dirs.push(dir);
   const config = await loadConfig(null);
   config.repos = ["Sifr-Dev/Stele"];
   config.store = join(dir, "store");
   config.webhook.path = "/webhook";
+  config.serve.queueDepth = options.queueDepth ?? 32;
 
   const store = await SnapshotStore.open(config.store);
   const deliveries = await DeliveryLog.open(join(dir, "webhook-state.json"));
@@ -169,4 +172,70 @@ describe("serve handler", () => {
     expect(response.status).toBe(200);
     expect(((await response.json()) as { ok: boolean }).ok).toBe(true);
   });
+
+  test("metrics expose counters, queue depth, and snapshot gauges", async () => {
+    const { handler, base } = await harness();
+    await handler(pushRequest(base, "d-metrics"));
+    const response = await handler(new Request(`${base}/metrics`));
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(text).toContain("loom_http_requests_total");
+    expect(text).toContain("loom_sync_total");
+    expect(text).toContain("loom_queue_depth");
+    expect(text).toContain("loom_snapshot_repositories");
+    expect(text).toContain('route="webhook"');
+  });
+
+  test("a full queue answers 503 with backpressure instead of unbounded work", async () => {
+    let release!: () => void;
+    const blocker = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let runs = 0;
+    const { handler, base } = await harness({
+      queueDepth: 1,
+      onSync: async () => {
+        runs += 1;
+        await blocker;
+        return {
+          status: "created",
+          snapshot: { id: "sha256:" + "b".repeat(64), payload: {} },
+          previous: null,
+          diff: {
+            schema: "loom/diff@1",
+            from: null,
+            to: "sha256:" + "b".repeat(64),
+            changed: true,
+            summary: { added: 1, updated: 0, removed: 0, renamed: 0, total: 1 },
+            renames: [],
+            events: [],
+          },
+          manifest: null,
+          stats: { repos: 1, releases: 0, languages: 0, errors: 0 },
+          errors: [],
+          triggers: { plans: [], results: [], deferred: false },
+          outbox: { pending: false, snapshot: null, attempts: 0, nextAttemptAt: null },
+          requests: 1,
+          notModified: 0,
+          retries: 0,
+          rateLimitWaits: 0,
+          durationMs: 1,
+          fixtureMissing: [],
+        } as unknown as SyncOutcome;
+      },
+    });
+
+    const first = handler(pushRequest(base, "d-block-1"));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = handler(pushRequest(base, "d-block-2"));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const third = await handler(pushRequest(base, "d-block-3"));
+    expect(third.status).toBe(503);
+    expect(third.headers.get("retry-after")).toBe("5");
+    release();
+    expect((await first).status).toBe(202);
+    expect((await second).status).toBe(202);
+    expect(runs).toBe(2);
+  });
 });
+

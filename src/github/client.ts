@@ -280,10 +280,14 @@ export class GitHubClient {
     const cached = this.#cache.get(url);
     let lastError: LoomError | null = null;
     const outer = combineSignals([this.#signal, options.signal]);
-    throwIfAborted(outer);
+    if (outer?.aborted) {
+      throw new LoomError("cancelled", `GET ${redactUrl(url)} cancelled`, { url: redactUrl(url) });
+    }
 
     for (let attempt = 0; attempt <= this.#maxRetries; attempt += 1) {
-      throwIfAborted(outer);
+      if (outer?.aborted) {
+        throw new LoomError("cancelled", `GET ${redactUrl(url)} cancelled`, { url: redactUrl(url) });
+      }
       if (attempt > 0) this.#retries += 1;
       await this.#awaitBudget(outer);
 
