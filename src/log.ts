@@ -1,4 +1,5 @@
 import { redactDetail, redactText } from "./secrets.ts";
+import { usageError } from "./errors.ts";
 
 export type LogFormat = "text" | "json";
 export type LoomLogger = (message: string, detail?: Record<string, unknown>) => void;
@@ -44,5 +45,5 @@ export function createLogger(options: LoggerOptions = {}): LoomLogger {
 export function parseLogFormat(value: string | null): LogFormat {
   if (value === null || value === "text") return "text";
   if (value === "json") return "json";
-  throw new Error(`--log-format must be text or json, got ${value}`);
+  throw usageError(`--log-format must be text or json, got ${value}`);
 }

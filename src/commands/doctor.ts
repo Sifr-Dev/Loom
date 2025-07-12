@@ -1,5 +1,6 @@
 import { EXIT, describeError, LoomError } from "../errors.ts";
 import { FileCache } from "../github/cache.ts";
+import type { SnapshotStore } from "../store.ts";
 import { DeliveryLog } from "../webhook/delivery.ts";
 import type { FlagValue } from "../args.ts";
 import {
@@ -65,6 +66,11 @@ export async function runDoctorCommand(ctx: CliContext, flags: Record<string, Fl
     );
 
     const store = await storeFrom(ctx, flags, config, { create: false });
+
+    let recovery: Awaited<ReturnType<SnapshotStore["recover"]>> | null = null;
+    if (isSet(flags, "fix")) {
+      recovery = await store.recover();
+    }
 
     try {
       const manifest = await store.readManifest();
@@ -136,14 +142,13 @@ export async function runDoctorCommand(ctx: CliContext, flags: Record<string, Fl
       add("outbox", "fail", describeError(error).message);
     }
 
-    if (isSet(flags, "fix")) {
-      const report = await store.recover();
+    if (recovery !== null) {
       add(
         "recovery",
-        report.warnings.length === 0 ? "ok" : "warn",
-        report.warnings.length === 0
-          ? `no action needed (${report.tempFilesRemoved} temp file(s) removed)`
-          : `${report.warnings.join("; ")} (${report.tempFilesRemoved} temp file(s) removed)`,
+        recovery.warnings.length === 0 ? "ok" : "warn",
+        recovery.warnings.length === 0
+          ? `no action needed (${recovery.tempFilesRemoved} temp file(s) removed)`
+          : `${recovery.warnings.join("; ")} (${recovery.tempFilesRemoved} temp file(s) removed)`,
       );
     }
 

@@ -144,6 +144,23 @@ describe("retries and rate limits", () => {
     expect(client.stats.retries).toBe(2);
   });
 
+  test("full jitter never exceeds the exponential ceiling", async () => {
+    const sleeps: number[] = [];
+    let calls = 0;
+    server = startMockServer(() => {
+      calls += 1;
+      return calls < 4 ? jsonResponse({ message: "boom" }, { status: 503 }) : jsonResponse({ ok: true });
+    });
+    const client = clientFor(server, {
+      sleep: async (ms: number) => sleeps.push(ms),
+      random: () => 0.5,
+      retryBaseMs: 2,
+      retryMaxMs: 100,
+    });
+    await client.get("/x");
+    expect(sleeps).toEqual([1, 2, 4]);
+  });
+
   test("fails after the retry budget is spent", async () => {
     server = startMockServer(() => jsonResponse({ message: "still broken" }, { status: 500 }));
     const client = clientFor(server, { maxRetries: 2 });
@@ -172,6 +189,104 @@ describe("retries and rate limits", () => {
     const result = await client.get<{ ok: boolean }>("/x");
     expect(result.status).toBe(200);
     expect(sleeps).toEqual([2000]);
+  });
+
+  test("retries 429 after a Retry-After HTTP date", async () => {
+    const sleeps: number[] = [];
+    let calls = 0;
+    const now = 1_764_000_000_000;
+    server = startMockServer(() => {
+      calls += 1;
+      if (calls === 1) {
+        return jsonResponse(
+          { message: "slow down" },
+          { status: 429, headers: { "retry-after": new Date(now + 3_000).toUTCString() } },
+        );
+      }
+      return jsonResponse({ ok: true });
+    });
+    const client = clientFor(server, { sleep: async (ms: number) => sleeps.push(ms), now: () => now });
+    const result = await client.get<{ ok: boolean }>("/x");
+    expect(result.status).toBe(200);
+    expect(sleeps).toEqual([3000]);
+  });
+
+  test("waits for the advertised reset before starting another request", async () => {
+    const sleeps: number[] = [];
+    let calls = 0;
+    let now = 1_764_000_000_000;
+    server = startMockServer(() => {
+      calls += 1;
+      if (calls === 1) {
+        return jsonResponse(
+          { ok: true },
+          {
+            headers: {
+              "x-ratelimit-limit": "60",
+              "x-ratelimit-remaining": "0",
+              "x-ratelimit-reset": String(Math.floor(now / 1000) + 2),
+            },
+          },
+        );
+      }
+      return jsonResponse({ ok: true });
+    });
+    const client = clientFor(server, {
+      now: () => now,
+      sleep: async (ms: number) => {
+        sleeps.push(ms);
+        now += ms;
+      },
+    });
+    await client.get("/one");
+    await client.get("/two");
+    expect(sleeps).toEqual([2000]);
+    expect(client.stats.rateLimitWaits).toBe(1);
+    expect(server.requests).toHaveLength(2);
+  });
+
+  test("reports a reset beyond the wait budget instead of sleeping", async () => {
+    let calls = 0;
+    const now = 1_764_000_000_000;
+    server = startMockServer(() => {
+      calls += 1;
+      if (calls === 1) {
+        return jsonResponse(
+          { ok: true },
+          {
+            headers: {
+              "x-ratelimit-remaining": "0",
+              "x-ratelimit-reset": String(Math.floor(now / 1000) + 3600),
+            },
+          },
+        );
+      }
+      return jsonResponse({ ok: true });
+    });
+    const client = clientFor(server, { now: () => now, maxRateLimitWaitMs: 1000, sleep: async () => {} });
+    await client.get("/one");
+    await expect(client.get("/two")).rejects.toMatchObject({ code: "rate_limit_exhausted" });
+    expect(calls).toBe(1);
+  });
+
+  test("cancellation surfaces as a cancelled error", async () => {
+    const controller = new AbortController();
+    const client = new GitHubClient({
+      baseUrl: "https://api.github.com",
+      sleep: async () => {},
+      signal: controller.signal,
+      fetch: async () => new Response(null, { status: 200 }),
+    });
+    controller.abort();
+    await expect(client.get("/x")).rejects.toMatchObject({ code: "cancelled" });
+  });
+
+  test("a pagination loop is refused instead of followed forever", async () => {
+    server = startMockServer((_request, url) =>
+      jsonResponse([], { headers: { link: `<${url.origin}/items?page=1>; rel="next"` } }),
+    );
+    const client = clientFor(server);
+    await expect(client.getAll("/items?page=1")).rejects.toMatchObject({ code: "github_error" });
   });
 
   test("reports an exhausted primary rate limit instead of sleeping for an hour", async () => {

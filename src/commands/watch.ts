@@ -78,7 +78,9 @@ export async function runWatchCommand(ctx: CliContext, flags: Record<string, Fla
         ctx,
         `loom watch: cycle ${cycle} ${outcome.status} ${outcome.snapshot.id} (${outcome.notModified} not-modified, ${outcome.diff.summary.total} events, ${outcome.errors.length} errors)`,
       );
-      const failed = outcome.triggers.results.some((result) => !result.ok && !result.dryRun);
+      const failed = outcome.triggers.results.some(
+        (result) => !result.ok && !result.dryRun && !result.skipped,
+      );
       if (failed) return EXIT.failure;
       if (cycle >= maxCycles) break;
       if (!controller.signal.aborted) await sleep(Math.max(1, intervalSeconds) * 1000, controller.signal);

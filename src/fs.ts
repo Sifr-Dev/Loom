@@ -114,7 +114,7 @@ export async function removeStaleTempFiles(dir: string, maxAgeMs = 60 * 60 * 100
     const path = join(dir, name);
     try {
       const info = await stat(path);
-      if (now - info.mtimeMs > maxAgeMs) {
+      if (maxAgeMs <= 0 || now - info.mtimeMs > maxAgeMs) {
         await unlink(path);
         removed += 1;
       }

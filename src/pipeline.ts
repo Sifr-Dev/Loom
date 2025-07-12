@@ -263,9 +263,9 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
       }
     }
 
-    if (status === "created" && failedWithoutCopy && computed.payload.errors.length > 0) {
-      // A commit with missing repositories is possible only when the config
-      // changed; report it so CI can fail loudly rather than deploy a hole.
+    if (!options.dryRun && failedWithoutCopy && computed.payload.errors.length > 0) {
+      // A configured repository has no data and no previous copy. Commit what
+      // is known, but report the hole loudly instead of deploying completeness.
       status = "partial";
     }
 
@@ -323,7 +323,7 @@ async function dispatchPendingOutbox(
     ...(options.logger ? { logger: options.logger } : {}),
   });
 
-  const failed = result.results.some((entry) => !entry.ok && !entry.dryRun);
+  const failed = result.results.some((entry) => !entry.ok && !entry.dryRun && !entry.skipped);
   if (!failed) {
     await store.clearOutbox();
     return {

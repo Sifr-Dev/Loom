@@ -9,6 +9,11 @@ import { readFileSync } from "node:fs";
 
 export const FIXTURE_DIR = join(import.meta.dir, "..", "fixtures", "github");
 export const FIXTURE_FILE = join(FIXTURE_DIR, "responses.json");
+export const FIXTURE_ROOT = join(import.meta.dir, "..", "fixtures");
+
+export function fixtureDir(name: string): string {
+  return join(FIXTURE_ROOT, name);
+}
 
 export function tempDir(prefix = "loom-test-"): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -26,6 +31,10 @@ export type FixtureRoutes = FixtureFile & { baseUrl?: string };
 
 export function readFixture(): FixtureRoutes {
   return JSON.parse(readFileSync(FIXTURE_FILE, "utf8")) as FixtureRoutes;
+}
+
+export function readFixtureNamed(name: string): FixtureRoutes {
+  return JSON.parse(readFileSync(join(FIXTURE_ROOT, name, "responses.json"), "utf8")) as FixtureRoutes;
 }
 
 export function clientForFixture(
