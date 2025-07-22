@@ -14,8 +14,11 @@
     "sync",
     "watch",
     "serve",
+    "export",
     "diff",
     "verify",
-    "snapshot"
+    "snapshot",
+    "doctor",
+    "migrate"
   ]
 }
