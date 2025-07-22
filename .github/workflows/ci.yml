@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck, test, build, determinism
+    name: Typecheck, test, build, contract, determinism
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +31,7 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
-      - name: Tests
+      - name: Tests (unit, contract, fuzz, soak, integrity)
         run: bun test
 
       - name: Build
@@ -49,6 +49,15 @@ jobs:
       - name: Verify the store
         run: bun src/cli.ts verify --store .loom-demo
 
+      - name: Diagnose the store offline
+        run: bun src/cli.ts doctor --store .loom-demo
+
+      - name: Export the site record and prove it is current
+        run: |
+          bun src/cli.ts export --store .loom-demo --out site.json
+          bun src/cli.ts export --store .loom-demo --out site.json --check
+          grep -q '"schema":"loom/site@1"' site.json
+
       - name: Diff the store against itself
         run: |
           set +e
@@ -59,6 +68,9 @@ jobs:
 
       - name: Determinism proof
         run: bun run demo:determinism
+
+      - name: Measured sync evidence
+        run: bun run bench
 
       - name: Tampering is detected
         run: |

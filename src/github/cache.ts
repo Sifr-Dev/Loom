@@ -1,5 +1,5 @@
 import { canonicalize } from "../canonical.ts";
-import { quarantineFile, readJsonIfExists, readTextIfExists, writeFileAtomic } from "../fs.ts";
+import { quarantineFile, readTextIfExists, writeFileAtomic } from "../fs.ts";
 
 export const CACHE_SCHEMA = "loom/http-cache@1";
 /** Read-only compatibility with the pre-release layout. */
@@ -188,5 +188,3 @@ export class FileCache implements ResponseCache {
     }
   }
 }
-
-export { readJsonIfExists };

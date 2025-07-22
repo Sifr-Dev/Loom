@@ -464,9 +464,28 @@ export class SnapshotStore {
               const sorted = [...repoIds].sort();
               const ordered = repoIds.every((id, index) => id === sorted[index]);
               check("snapshot-order", ordered, ordered ? "repositories sorted by id" : "repositories out of order");
+
+              const releaseOk = parsed.repos.every((repo) => {
+                if (!Array.isArray(repo.releases)) return false;
+                if (repo.releases.some((release) => release.draft)) return false;
+                for (let index = 1; index < repo.releases.length; index += 1) {
+                  const previous = repo.releases[index - 1] as { publishedAt: string | null; tag: string };
+                  const current = repo.releases[index] as { publishedAt: string | null; tag: string };
+                  const left = previous.publishedAt ?? "";
+                  const right = current.publishedAt ?? "";
+                  if (left < right || (left === right && previous.tag > current.tag)) return false;
+                }
+                return true;
+              });
+              check(
+                "snapshot-releases",
+                releaseOk,
+                releaseOk ? "releases are non-draft and newest first" : "release order or draft flag is invalid",
+              );
             } else {
               check("manifest-stats", false, "payload has no repos array");
               check("snapshot-order", false, "payload has no repos array");
+              check("snapshot-releases", false, "payload has no repos array");
             }
 
             check(
@@ -499,7 +518,46 @@ export class SnapshotStore {
     }
     check("objects-addressed", bad.length === 0, bad.length === 0 ? `${digests.length} objects verified` : bad.join("; "));
     check("objects-secret-free", secretHits.length === 0, secretHits.length === 0 ? "clean" : secretHits.join("; "));
-    check("store-version", STORE_VERSION === 1, `store v${STORE_VERSION}`);
+    check(
+      "store-version",
+      manifest === null || manifest.schema === MANIFEST_SCHEMA,
+      manifest === null ? `store v${STORE_VERSION} (empty)` : `store v${STORE_VERSION}`,
+    );
+
+    const outboxRaw = await readJsonIfExists<Outbox>(this.outboxPath);
+    if (outboxRaw === null) {
+      check("outbox-valid", true, "absent");
+    } else {
+      const outboxOk =
+        outboxRaw.schema === OUTBOX_SCHEMA &&
+        typeof outboxRaw.snapshot === "string" &&
+        /^sha256:[0-9a-f]{64}$/.test(outboxRaw.snapshot) &&
+        typeof outboxRaw.attempts === "number" &&
+        Array.isArray(outboxRaw.diff?.events);
+      check("outbox-valid", outboxOk, outboxOk ? `pending ${outboxRaw.snapshot}` : "malformed outbox");
+      if (outboxOk && current !== null && outboxRaw.snapshot !== current) {
+        check(
+          "outbox-target",
+          false,
+          `outbox targets ${outboxRaw.snapshot} but manifest is ${current}; run loom sync --dispatch`,
+        );
+      } else {
+        check("outbox-target", true, outboxOk ? "targets the current snapshot" : "skipped");
+      }
+    }
+
+    const siteRaw = await readJsonIfExists<{ schema?: unknown; snapshot?: unknown }>(this.sitePath);
+    if (siteRaw === null) {
+      check("site-record", true, "absent");
+    } else {
+      const siteOk = siteRaw.schema === "loom/site@1" && typeof siteRaw.snapshot === "string";
+      check("site-record", siteOk, siteOk ? `schema=${String(siteRaw.schema)}` : "malformed site.json");
+      check(
+        "site-record-snapshot",
+        siteOk && (current === null || siteRaw.snapshot === current),
+        siteOk ? `snapshot=${String(siteRaw.snapshot)}` : "skipped",
+      );
+    }
 
     return {
       schema: "loom/verify@1",

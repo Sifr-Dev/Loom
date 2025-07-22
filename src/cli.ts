@@ -11,8 +11,9 @@ import { SNAPSHOT_FLAGS, runSnapshotCommand } from "./commands/snapshot.ts";
 import { EXPORT_FLAGS, runExportCommand } from "./commands/export.ts";
 import { DOCTOR_FLAGS, runDoctorCommand } from "./commands/doctor.ts";
 import { MIGRATE_FLAGS, runMigrateCommand } from "./commands/migrate.ts";
+import { VERSION } from "./version.ts";
 
-export const VERSION = "0.1.0";
+export { VERSION };
 
 type Command = {
   summary: string;
