@@ -19,7 +19,13 @@ afterEach(async () => {
 });
 
 async function harness(
-  options: { onSync?: () => Promise<SyncOutcome>; failFirst?: number; queueDepth?: number } = {},
+  options: {
+    onSync?: () => Promise<SyncOutcome>;
+    onPoll?: () => Promise<SyncOutcome>;
+    failFirst?: number;
+    queueDepth?: number;
+    pollIntervalSeconds?: number;
+  } = {},
 ) {
   const dir = tempDir("loom-serve-");
   dirs.push(dir);
@@ -28,6 +34,7 @@ async function harness(
   config.store = join(dir, "store");
   config.webhook.path = "/webhook";
   config.serve.queueDepth = options.queueDepth ?? 32;
+  config.serve.pollIntervalSeconds = options.pollIntervalSeconds ?? 0;
 
   const store = await SnapshotStore.open(config.store);
   const deliveries = await DeliveryLog.open(join(dir, "webhook-state.json"));
@@ -68,6 +75,7 @@ async function harness(
       }
       return options.onSync ? options.onSync() : outcome;
     },
+    ...(options.onPoll ? { onPoll: options.onPoll } : {}),
   });
 
   return {
@@ -236,6 +244,47 @@ describe("serve handler", () => {
     expect((await first).status).toBe(202);
     expect((await second).status).toBe(202);
     expect(runs).toBe(2);
+  });
+
+  test("reconciliation polling enqueues a sync when webhooks are missed", async () => {
+    let polls = 0;
+    const outcome = {
+      status: "unchanged",
+      snapshot: { id: "sha256:" + "c".repeat(64), payload: {} },
+      previous: null,
+      diff: {
+        schema: "loom/diff@1",
+        from: null,
+        to: "sha256:" + "c".repeat(64),
+        changed: false,
+        summary: { added: 0, updated: 0, removed: 0, renamed: 0, total: 0 },
+        renames: [],
+        events: [],
+      },
+      manifest: null,
+      stats: { repos: 0, releases: 0, languages: 0, errors: 0 },
+      errors: [],
+      triggers: { plans: [], results: [], deferred: false },
+      outbox: { pending: false, snapshot: null, attempts: 0, nextAttemptAt: null },
+      requests: 0,
+      notModified: 0,
+      retries: 0,
+      rateLimitWaits: 0,
+      durationMs: 1,
+      fixtureMissing: [],
+    } as unknown as SyncOutcome;
+    const { handler } = await harness({
+      pollIntervalSeconds: 0.01,
+      onPoll: async () => {
+        polls += 1;
+        return outcome;
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    handler.close();
+    await handler.drain(1000);
+    expect(polls).toBeGreaterThanOrEqual(1);
+    expect(handler.stats().queue.enqueued).toBeGreaterThanOrEqual(1);
   });
 });
 

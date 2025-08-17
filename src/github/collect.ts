@@ -3,7 +3,7 @@ import type { GitHubClient } from "./client.ts";
 import type { HeadSnapshot, ReleaseSnapshot, RepoSnapshot, SnapshotError, SnapshotPayload } from "../types.ts";
 import { LoomError, describeError } from "../errors.ts";
 import { SNAPSHOT_SCHEMA } from "../types.ts";
-import { mapLimitSettled } from "../concurrency.ts";
+import { CancelledError, mapLimitSettled } from "../concurrency.ts";
 
 export type CollectOptions = {
   client: GitHubClient;
@@ -176,7 +176,12 @@ export async function collectSnapshot(options: CollectOptions): Promise<Snapshot
     options.concurrency ?? 4,
     (repo) => collectRepo(options, repo),
     options.signal,
-  );
+  ).catch((error: unknown) => {
+    if (error instanceof CancelledError) {
+      throw new LoomError("cancelled", "repository collection cancelled", { cancelled: true });
+    }
+    throw error;
+  });
 
   const repos: RepoSnapshot[] = [];
   const errors: SnapshotError[] = [];

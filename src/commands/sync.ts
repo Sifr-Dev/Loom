@@ -98,7 +98,7 @@ export async function runSyncCommand(ctx: CliContext, flags: Record<string, Flag
         );
       }
       for (const result of outcome.triggers.results) {
-        const mark = result.dryRun ? "plan" : result.ok ? "sent" : "fail";
+        const mark = result.dryRun ? "plan" : result.skipped ? "skip" : result.ok ? "sent" : "fail";
         out(ctx, `  trigger ${mark} ${result.kind} ${result.target}${result.error ? ` — ${result.error}` : ""}`);
       }
       if (outcome.outbox.pending) {

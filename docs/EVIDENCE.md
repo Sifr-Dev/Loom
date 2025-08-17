@@ -11,7 +11,7 @@ $ bun run typecheck
 tsc --noEmit                                  # clean, strict + noUncheckedIndexedAccess
 
 $ bun test
-176 pass, 0 fail, 796 expect() calls across 16 files
+177 pass, 0 fail, 798 expect() calls across 16 files
 
 $ bun run build
 Bundled 41 modules; dist/cli.js ~86 KB
@@ -20,7 +20,7 @@ $ bun run demo:determinism
 loom determinism: ok — sha256:27ad6635... (2 repos, 4 releases)
   store A: created, then unchanged (8 conditional 304s)
   store B: created independently, 1 identical object in 1 prefix dir
-  verify: A 18 checks ok, B 18 checks ok
+  verify: A 20 checks ok, B 20 checks ok
 ```
 
 ## Sync cost and reliability (`bun run bench`, 100 unchanged polls)
@@ -86,7 +86,7 @@ projects: sifr-dev/loom (main), sifr-dev/serpapi-tutorial (master),
           sifr-dev/stele (main)
 
 $ loom verify ...
-loom verify: ok (1 objects, 18 checks)
+loom verify: ok (1 objects, 20 checks)
 ```
 
 This exercises the real conditional-request path and proves a `master`-based
