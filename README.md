@@ -286,7 +286,7 @@ $ curl -s localhost:8787/healthz
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 177 tests, 16 files
+bun test               # 180 tests, 16 files
 bun run build          # bundles src/cli.ts to dist/cli.js
 bun run demo:determinism
 bun run bench          # measured conditional-request / deploy evidence
@@ -321,13 +321,13 @@ Measured evidence (full run in [docs/EVIDENCE.md](docs/EVIDENCE.md)):
 ```console
 $ bun run bench
 {"schema":"loom/bench@1","cycles":100,
- "cold":{"ms":46.53,"status":"created","requests":8,"notModified":0},
- "warm":{"totalMs":124.25,"perPollMs":1.24,"requests":800,"notModified":800,
+ "cold":{"ms":24.3,"status":"created","requests":8,"notModified":0},
+ "warm":{"totalMs":60.56,"perPollMs":0.61,"requests":800,"notModified":800,
           "commits":0,"triggerCalls":1,"conditionalHitRate":1}}
 ```
 
 100 unchanged polls: 800/800 conditional `304`s, 0 commits, 0 extra deploy
-triggers, ~1.2 ms per warm poll in the fixture harness.
+triggers, ~0.6 ms per warm poll in the fixture harness.
 
 ## Limitations
 
