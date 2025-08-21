@@ -95,6 +95,13 @@ describe("export command", () => {
 });
 
 describe("doctor", () => {
+  test("an empty store is a warning, not a failure", async () => {
+    const dir = await workspace();
+    const { run, text } = cli(dir);
+    expect(await run(["doctor"])).toBe(EXIT.ok);
+    expect(text()).toContain("empty store");
+  });
+
   test("reports warnings without failing a healthy store", async () => {
     const dir = await workspace();
     const { run, text } = cli(dir);
