@@ -11,7 +11,7 @@ $ bun run typecheck
 tsc --noEmit                                  # clean, strict + noUncheckedIndexedAccess
 
 $ bun test
-177 pass, 0 fail, 798 expect() calls across 16 files
+180 pass, 0 fail, 804 expect() calls across 16 files
 
 $ bun run build
 Bundled 41 modules; dist/cli.js ~86 KB
@@ -27,10 +27,10 @@ loom determinism: ok — sha256:27ad6635... (2 repos, 4 releases)
 
 ```json
 {"schema":"loom/bench@1","cycles":100,
- "cold":{"ms":46.53,"status":"created","requests":8,"notModified":0},
- "warm":{"totalMs":124.25,"perPollMs":1.24,"requests":800,"notModified":800,
+ "cold":{"ms":24.3,"status":"created","requests":8,"notModified":0},
+ "warm":{"totalMs":60.56,"perPollMs":0.61,"requests":800,"notModified":800,
           "commits":0,"triggerCalls":1,"conditionalHitRate":1},
- "maxRssKb":72992}
+ "maxRssKb":73820}
 ```
 
 Interpretation:
@@ -41,7 +41,7 @@ Interpretation:
   over 100 polls. The single trigger call is the initial creation.
 - **One trigger per change**, not one per poll: the outbox clears after
   acknowledgement and is not replayed.
-- **Wall cost** is ~1.2 ms per warm poll for two repositories with local
+- **Wall cost** is ~0.6 ms per warm poll for two repositories with local
   fixtures; the production cost is dominated by GitHub round-trips, not Loom.
 
 ## Product-contract tests (recorded fixtures)

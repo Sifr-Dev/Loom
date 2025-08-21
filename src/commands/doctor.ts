@@ -72,8 +72,10 @@ export async function runDoctorCommand(ctx: CliContext, flags: Record<string, Fl
       recovery = await store.recover();
     }
 
+    let hasManifest = false;
     try {
       const manifest = await store.readManifest();
+      hasManifest = manifest !== null;
       add("manifest", manifest === null ? "warn" : "ok", manifest === null ? "no snapshot yet; run `loom sync`" : manifest.snapshot);
     } catch (error) {
       add("manifest", "fail", describeError(error).message);
@@ -82,8 +84,12 @@ export async function runDoctorCommand(ctx: CliContext, flags: Record<string, Fl
     const verify = await store.verify();
     add(
       "store",
-      verify.ok ? "ok" : "fail",
-      verify.ok ? `${verify.objects} objects verified` : verify.problems.join("; "),
+      verify.ok ? "ok" : hasManifest ? "fail" : "warn",
+      verify.ok
+        ? `${verify.objects} objects verified`
+        : hasManifest
+          ? verify.problems.join("; ")
+          : "empty store; run `loom sync`",
     );
 
     const cache = await FileCache.inspect(store.cachePath);
