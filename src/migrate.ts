@@ -1,5 +1,4 @@
-import { writeFileAtomic } from "./fs.ts";
-import { readTextIfExists } from "./fs.ts";
+import { readTextIfExists, writeFileAtomic } from "./fs.ts";
 import { FileCache } from "./github/cache.ts";
 import { LoomError } from "./errors.ts";
 import { MANIFEST_SCHEMA, STORE_VERSION, SnapshotStore, type Manifest } from "./store.ts";

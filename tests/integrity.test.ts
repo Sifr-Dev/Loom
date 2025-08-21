@@ -174,4 +174,38 @@ describe("verify is truthful", () => {
     expect(report.ok).toBe(false);
     expect(report.problems.join(" ")).toContain("snapshot-bytes");
   });
+
+  test("flags an outbox aimed at a superseded snapshot", async () => {
+    const store = await freshStore();
+    const snapshot = buildSnapshot(fixturePayload());
+    await store.commit(snapshot, { source: snapshot.payload.source });
+    await writeFileAtomic(
+      store.outboxPath,
+      JSON.stringify({
+        schema: "loom/outbox@1",
+        snapshot: `sha256:${"0".repeat(64)}`,
+        previous: null,
+        createdAt: new Date().toISOString(),
+        attempts: 0,
+        nextAttemptAt: new Date().toISOString(),
+        diff: { events: [] },
+      }),
+    );
+    const report = await store.verify();
+    expect(report.ok).toBe(false);
+    expect(report.problems.join(" ")).toContain("outbox-target");
+  });
+
+  test("flags a site record from a previous snapshot", async () => {
+    const store = await freshStore();
+    const snapshot = buildSnapshot(fixturePayload());
+    await store.commit(snapshot, { source: snapshot.payload.source });
+    await writeFileAtomic(
+      store.sitePath,
+      JSON.stringify({ schema: "loom/site@1", snapshot: `sha256:${"1".repeat(64)}`, projects: [] }),
+    );
+    const report = await store.verify();
+    expect(report.ok).toBe(false);
+    expect(report.problems.join(" ")).toContain("site-record-snapshot");
+  });
 });
