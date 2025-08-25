@@ -156,9 +156,9 @@ function nextAttempt(nowMs: number, attempts: number): string {
  * One sync:
  * 1. read public state (conditional requests when a cache exists),
  * 2. diff it against the committed head,
- * 3. commit only when something actually changed,
+ * 3. commit only when something actually changed and every repository is known,
  * 4. write a durable outbox before dispatching, and clear it only after every
- *    trigger acknowledges. A crash between commit and dispatch therefore
+ *    trigger acknowledges. A crash between outbox, commit, and dispatch
  *    retries on the next run instead of silently losing the deploy.
  */
 export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
@@ -196,8 +196,23 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
     };
 
     const failedWithoutCopy = computed.payload.errors.some((error) => error.retained !== true);
+    const blocked = !options.dryRun && failedWithoutCopy && computed.payload.errors.length > 0;
 
-    if (diff.changed && options.dryRun) {
+    if (blocked) {
+      // Fail closed: one configured repository has no data and no previous
+      // copy. Committing now would deploy a hole, so keep the previous head and
+      // report a partial outcome. A pending deploy stays pending.
+      status = "partial";
+      const pending = await store.readOutbox();
+      if (pending) {
+        outbox = {
+          pending: true,
+          snapshot: pending.snapshot,
+          attempts: pending.attempts,
+          nextAttemptAt: pending.nextAttemptAt,
+        };
+      }
+    } else if (diff.changed && options.dryRun) {
       status = "would-change";
       if (options.dispatch) {
         triggers = {
@@ -265,12 +280,6 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
           nextAttemptAt: pending.nextAttemptAt,
         };
       }
-    }
-
-    if (!options.dryRun && failedWithoutCopy && computed.payload.errors.length > 0) {
-      // A configured repository has no data and no previous copy. Commit what
-      // is known, but report the hole loudly instead of deploying completeness.
-      status = "partial";
     }
 
     if (cache && "save" in cache) await cache.save();

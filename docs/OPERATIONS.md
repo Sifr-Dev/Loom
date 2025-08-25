@@ -96,8 +96,10 @@ in code, not silently by configuration.
 - `sync --tolerate-errors`: a failed repository with a previous copy is
   **retained**; `errors[].retained` is set, `diff` is empty, nothing is
   committed or deployed.
-- A failed repository with no previous copy is omitted, `complete: false` in
-  the site record, and the CLI exits `6`. Do not deploy that record.
+- A failed repository with no previous copy is **fail-closed**: `sync` does not
+  commit, does not dispatch, keeps the previous head, and exits `6` (`partial`).
+  A dry-run/remote export of that candidate has `complete: false`. Do not deploy
+  it; fix access and re-run.
 
 ## Crash recovery
 
