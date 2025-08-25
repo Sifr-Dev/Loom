@@ -96,8 +96,9 @@ type SnapshotError = {
 4. **A fetch failure is not a deletion.** With error tolerance and a previous
    snapshot, Loom retains the last good project and sets `retained: true` on the
    error. The site record stays complete; no deploy is triggered by the error.
-   Without a previous copy, `complete` is `false` and the CLI exits `6`
-   (`partial`); do not deploy that record.
+   Without a previous copy the sync is fail-closed: it does not commit or
+   dispatch, keeps the previous head, and exits `6` (`partial`). A remote
+   candidate record for that state has `complete: false`; do not deploy it.
 5. **Deploy only on change.** `loom sync` commits only when the diff is
    non-empty. `site.json` is unchanged for an unchanged poll, and the site-sync
    workflow dispatches the site only when `status == "created"`.
