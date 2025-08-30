@@ -3,6 +3,9 @@ dist/
 .loom/
 .loom-demo/
 .loom-verify/
+.loom-bench/
+site.json
+*.tgz
 *.tsbuildinfo
 .DS_Store
 coverage/
