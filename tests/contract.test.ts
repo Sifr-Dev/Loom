@@ -14,7 +14,8 @@ import { WebhookReceiver } from "../src/webhook/receiver.ts";
 import { DeliveryLog } from "../src/webhook/delivery.ts";
 import { signBody } from "../src/webhook/signature.ts";
 import type { FetchLike } from "../src/github/client.ts";
-import { fixtureDir, readFixtureNamed, tempDir } from "./helpers.ts";
+import { fixtureDir, readFixtureNamed, startMockServer, tempDir } from "./helpers.ts";
+import { jsonResponse, type MockServer } from "./helpers.ts";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -313,6 +314,80 @@ describe("product contract: failure is not deletion", () => {
     expect((await store.head())?.id).toBe(base.snapshot.id);
     expect(sink.calls).toHaveLength(0);
     expect(outcome.snapshot.id).toBe(base.snapshot.id);
+  });
+
+  test("a 429 with Retry-After is retried inside the sync", async () => {
+    let metadataCalls = 0;
+    let server: MockServer | null = null;
+    try {
+      server = startMockServer((request, url) => {
+        if (url.pathname === "/repos/Acme/One") {
+          metadataCalls += 1;
+          if (metadataCalls === 1) {
+            return jsonResponse({ message: "slow down" }, { status: 429, headers: { "retry-after": "0" } });
+          }
+          return jsonResponse({
+            id: 1,
+            full_name: "Acme/One",
+            private: false,
+            visibility: "public",
+            default_branch: "main",
+          });
+        }
+        if (url.pathname === "/repos/Acme/One/languages") return jsonResponse({ TypeScript: 10 });
+        if (url.pathname === "/repos/Acme/One/releases") return jsonResponse([]);
+        if (url.pathname === "/repos/Acme/One/commits") return jsonResponse([]);
+        return jsonResponse({ message: "not found" }, { status: 404 });
+      });
+      const store = await freshStore();
+      const outcome = await runSync({
+        config: parseConfig({ repos: ["Acme/One"], releases: 3, githubBaseUrl: server.baseUrl }),
+        store,
+        sleep: async () => {},
+      });
+      expect(outcome.status).toBe("created");
+      expect(outcome.retries).toBe(1);
+      expect(metadataCalls).toBe(2);
+    } finally {
+      server?.close();
+    }
+  });
+
+  test("an exhausted rate limit aborts before any commit", async () => {
+    let server: MockServer | null = null;
+    try {
+      const reset = Math.floor(Date.now() / 1000) + 3600;
+      server = startMockServer(() =>
+        jsonResponse(
+          { message: "API rate limit exceeded" },
+          {
+            status: 403,
+            headers: {
+              "x-ratelimit-limit": "60",
+              "x-ratelimit-remaining": "0",
+              "x-ratelimit-reset": String(reset),
+            },
+          },
+        ),
+      );
+      const store = await freshStore();
+      let caught: unknown;
+      try {
+        await runSync({
+          config: parseConfig({ repos: ["Acme/One"], releases: 3, githubBaseUrl: server.baseUrl }),
+          store,
+          sleep: async () => {},
+        });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(LoomError);
+      expect((caught as LoomError).code).toBe("rate_limit_exhausted");
+      expect(await store.head()).toBeNull();
+      expect(await store.readOutbox()).toBeNull();
+    } finally {
+      server?.close();
+    }
   });
 });
 

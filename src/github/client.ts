@@ -362,7 +362,7 @@ export class GitHubClient {
       }
 
       const rateWait = this.#rateLimitWaitMs(response);
-      if (rateWait !== null && rateWait > 0) {
+      if (rateWait !== null) {
         if (rateWait <= this.#maxRateLimitWaitMs && attempt < this.#maxRetries) {
           this.#rateLimitWaits += 1;
           this.#logger("retry: rate limited", { url: redactUrl(url), status: response.status, waitMs: rateWait });
