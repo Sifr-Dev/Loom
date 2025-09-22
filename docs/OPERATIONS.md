@@ -124,7 +124,9 @@ deletes a content-addressed object.
 - Delivery ids are persisted **after** a successful sync, so GitHub retries a
   failure and a replay after success is inert.
 - Accepted syncs are queued serially. A duplicate delivery while queued returns
-  `202 duplicate`. A full queue returns `503` with `Retry-After: 5`.
+  `202 duplicate`. A full queue returns `503` with `Retry-After: 5`. One job is
+  bounded by `serve.syncTimeoutSeconds` (default 120) so a wedged request cannot
+  block the queue forever.
 - `ping`, tag pushes, unhandled branches, release edits, and unrelated events are
   acknowledged and ignored.
 - Set `serve.pollIntervalSeconds > 0` (or `--poll-interval`) to reconcile a

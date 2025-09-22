@@ -436,6 +436,47 @@ describe("product contract: crash recovery and idempotency", () => {
     expect(sink.calls).toHaveLength(1);
   });
 
+  test("a pending deploy survives a run that retains a failed repository", async () => {
+    const store = await freshStore();
+    const cfg = dispatchConfig([{ kind: "webhook", urlEnv: "SINK_URL", secretEnv: "SINK_SECRET" }]);
+    const env = { SINK_URL: "https://sink.test/hook", SINK_SECRET: "sink-secret" };
+    const sink = triggerSink();
+    const first = await runSync({ config: cfg, store, fixtureDir: fixtureDir("github") });
+    const diff = diffSnapshots(null, first.snapshot);
+    await store.writeOutbox({
+      schema: OUTBOX_SCHEMA,
+      snapshot: first.snapshot.id,
+      previous: null,
+      createdAt: new Date().toISOString(),
+      attempts: 0,
+      nextAttemptAt: new Date(Date.now() - 1000).toISOString(),
+      diff,
+    });
+
+    const routes = readFixtureNamed("github");
+    routes.routes["GET /repos/Sifr-Dev/Stele"] = { status: 502, body: { message: "bad gateway" } };
+    const dir = mkdtempSync(join(tmpdir(), "loom-failing-"));
+    cleanups.push(async () => {
+      await rm(dir, { recursive: true, force: true });
+    });
+    writeFileSync(join(dir, "responses.json"), JSON.stringify(routes));
+
+    const outcome = await runSync({
+      config: cfg,
+      store,
+      fixtureDir: dir,
+      tolerateErrors: true,
+      dispatch: true,
+      env,
+      dispatchFetch: sink.fetch,
+    });
+    expect(outcome.status).toBe("unchanged");
+    expect(outcome.errors[0]?.retained).toBe(true);
+    expect(outcome.snapshot.id).toBe(first.snapshot.id);
+    expect(sink.calls).toHaveLength(1);
+    expect(await store.readOutbox()).toBeNull();
+  });
+
   test("a failed trigger stays in the outbox and is retried later", async () => {
     const store = await freshStore();
     const cfg = dispatchConfig([{ kind: "webhook", urlEnv: "SINK_URL", secretEnv: "SINK_SECRET" }]);
