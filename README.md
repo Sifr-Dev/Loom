@@ -151,7 +151,7 @@ it names the environment variable that holds each one.
   ],
   "webhook": { "path": "/webhook", "secretEnv": "LOOM_WEBHOOK_SECRET", "toleranceSeconds": 300, "maxBodyBytes": 1048576 },
   "watch": { "intervalSeconds": 60 },
-  "serve": { "pollIntervalSeconds": 300, "queueDepth": 32, "shutdownTimeoutSeconds": 30 }
+  "serve": { "pollIntervalSeconds": 300, "queueDepth": 32, "shutdownTimeoutSeconds": 30, "syncTimeoutSeconds": 120 }
 }
 ```
 
@@ -286,7 +286,7 @@ $ curl -s localhost:8787/healthz
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 186 tests, 17 files
+bun test               # 187 tests, 17 files
 bun run build          # bundles src/cli.ts to dist/cli.js
 bun run demo:determinism
 bun run bench          # measured conditional-request / deploy evidence

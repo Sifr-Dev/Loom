@@ -29,6 +29,8 @@ export type ServeConfig = {
   queueDepth: number;
   /** Graceful drain deadline on SIGTERM/SIGINT. */
   shutdownTimeoutSeconds: number;
+  /** Hard deadline for one queued sync, so a wedged request cannot block the queue. */
+  syncTimeoutSeconds: number;
 };
 
 export type LoomConfig = {
@@ -67,7 +69,7 @@ export const DEFAULT_CONFIG: LoomConfig = {
     maxBodyBytes: 1_048_576,
   },
   watch: { intervalSeconds: 60 },
-  serve: { pollIntervalSeconds: 0, queueDepth: 32, shutdownTimeoutSeconds: 30 },
+  serve: { pollIntervalSeconds: 0, queueDepth: 32, shutdownTimeoutSeconds: 30, syncTimeoutSeconds: 120 },
 };
 
 const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
@@ -269,6 +271,9 @@ export function parseConfig(raw: unknown): LoomConfig {
         1,
         600,
       );
+    }
+    if (serve["syncTimeoutSeconds"] !== undefined) {
+      merged.serve.syncTimeoutSeconds = expectInt(serve["syncTimeoutSeconds"], "serve.syncTimeoutSeconds", 1, 3600);
     }
   }
 

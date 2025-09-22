@@ -34,6 +34,7 @@
   "serve": {
     "pollIntervalSeconds": 300,
     "queueDepth": 32,
-    "shutdownTimeoutSeconds": 30
+    "shutdownTimeoutSeconds": 30,
+    "syncTimeoutSeconds": 120
   }
 }

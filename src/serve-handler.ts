@@ -287,7 +287,10 @@ export function createHandler(deps: ServeHandlerDeps): ServeHandler {
       );
     } catch (error) {
       const failure = describeError(error);
-      const status = error instanceof LoomError && error.code === "rate_limit_exhausted" ? 503 : 500;
+      const retryable =
+        error instanceof LoomError &&
+        (error.code === "rate_limit_exhausted" || error.code === "cancelled" || error.code === "lock_busy");
+      const status = retryable ? 503 : 500;
       log("sync failed; delivery not recorded", { code: failure.code, delivery: decision.delivery });
       metrics.increment("loom_http_requests_total", { route: "webhook", status });
       return json(
