@@ -220,6 +220,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
             diff,
             env: options.env ?? process.env,
             dryRun: true,
+            ...(options.signal ? { signal: options.signal } : {}),
             ...(options.logger ? { logger: options.logger } : {}),
           })),
           deferred: false,
@@ -338,6 +339,7 @@ async function dispatchPendingOutbox(
     allowMissing: options.allowMissingTriggers ?? false,
     idempotencyKey: pending.snapshot,
     attempt: pending.attempts + 1,
+    ...(options.signal ? { signal: options.signal } : {}),
     ...(options.dispatchFetch ? { fetch: options.dispatchFetch } : {}),
     ...(options.logger ? { logger: options.logger } : {}),
   });
