@@ -477,6 +477,23 @@ describe("product contract: crash recovery and idempotency", () => {
     expect(await store.readOutbox()).toBeNull();
   });
 
+  test("a skipped trigger keeps the deploy pending instead of pretending success", async () => {
+    const store = await freshStore();
+    const cfg = dispatchConfig([{ kind: "webhook", urlEnv: "SINK_URL", secretEnv: "SINK_SECRET" }]);
+    const outcome = await runSync({
+      config: cfg,
+      store,
+      fixtureDir: fixtureDir("github"),
+      dispatch: true,
+      allowMissingTriggers: true,
+      env: {},
+    });
+    expect(outcome.status).toBe("created");
+    expect(outcome.triggers.results[0]?.skipped).toBe(true);
+    expect(outcome.outbox.pending).toBe(true);
+    expect(await store.readOutbox()).not.toBeNull();
+  });
+
   test("a failed trigger stays in the outbox and is retried later", async () => {
     const store = await freshStore();
     const cfg = dispatchConfig([{ kind: "webhook", urlEnv: "SINK_URL", secretEnv: "SINK_SECRET" }]);

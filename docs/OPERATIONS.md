@@ -127,6 +127,8 @@ deletes a content-addressed object.
   `202 duplicate`. A full queue returns `503` with `Retry-After: 5`. One job is
   bounded by `serve.syncTimeoutSeconds` (default 120) so a wedged request cannot
   block the queue forever.
+- A configured trigger whose environment is missing is recorded as `skipped`
+  and keeps the outbox pending; it is never reported as a successful deploy.
 - `ping`, tag pushes, unhandled branches, release edits, and unrelated events are
   acknowledged and ignored.
 - Set `serve.pollIntervalSeconds > 0` (or `--poll-interval`) to reconcile a

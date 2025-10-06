@@ -344,7 +344,10 @@ async function dispatchPendingOutbox(
     ...(options.logger ? { logger: options.logger } : {}),
   });
 
-  const failed = result.results.some((entry) => !entry.ok && !entry.dryRun && !entry.skipped);
+  // A skipped trigger means a configured deploy target was not ready (for
+  // example a missing environment variable). Treat it as a failure so the
+  // outbox stays pending and the gap is visible instead of silently clearing.
+  const failed = result.results.some((entry) => !entry.ok && !entry.dryRun);
   if (!failed) {
     await store.clearOutbox();
     return {
