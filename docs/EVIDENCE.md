@@ -27,10 +27,10 @@ loom determinism: ok — sha256:27ad6635... (2 repos, 4 releases)
 
 ```json
 {"schema":"loom/bench@1","cycles":100,
- "cold":{"ms":24.3,"status":"created","requests":8,"notModified":0},
- "warm":{"totalMs":60.56,"perPollMs":0.61,"requests":800,"notModified":800,
+ "cold":{"ms":39.65,"status":"created","requests":8,"notModified":0},
+ "warm":{"totalMs":138.42,"perPollMs":1.38,"requests":800,"notModified":800,
           "commits":0,"triggerCalls":1,"conditionalHitRate":1},
- "maxRssKb":73820}
+ "maxRssKb":73364}
 ```
 
 Interpretation:
@@ -41,7 +41,7 @@ Interpretation:
   over 100 polls. The single trigger call is the initial creation.
 - **One trigger per change**, not one per poll: the outbox clears after
   acknowledgement and is not replayed.
-- **Wall cost** is ~0.6 ms per warm poll for two repositories with local
+- **Wall cost** is ~1.4 ms per warm poll (0.6–1.4 ms across runs) for two repositories with local
   fixtures; the production cost is dominated by GitHub round-trips, not Loom.
 
 ## Product-contract tests (recorded fixtures)
