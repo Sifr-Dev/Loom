@@ -91,6 +91,7 @@ export function reportFailure(ctx: CliContext, error: unknown, json: boolean): n
     out(ctx, JSON.stringify({ ok: false, ...failure }));
   } else {
     err(ctx, `loom: ${failure.code}: ${failure.message}`);
+    if (failure.hint) err(ctx, `  hint: ${failure.hint}`);
   }
   return isLoomError(error) ? error.exitCode : 1;
 }
