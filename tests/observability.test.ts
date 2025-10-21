@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { createLogger } from "../src/log.ts";
 import { Metrics } from "../src/metrics.ts";
+import { describeError, LoomError } from "../src/errors.ts";
 
 describe("structured logs", () => {
   test("JSON mode is one redacted object per line", () => {
@@ -22,6 +23,16 @@ describe("structured logs", () => {
     log(`failed with token ghp_${"a".repeat(36)}`);
     expect(lines[0]).toContain("<redacted:github-token>");
     expect(lines[0]).not.toContain("ghp_aaaa");
+  });
+});
+
+describe("errors", () => {
+  test("hints are actionable and credential text is redacted", () => {
+    const rate = describeError(new LoomError("rate_limit_exhausted", "limit hit for ghp_" + "a".repeat(36)));
+    expect(rate.hint).toContain("GITHUB_TOKEN");
+    expect(rate.message).not.toContain("ghp_aaaa");
+    expect(rate.message).toContain("<redacted:github-token>");
+    expect(describeError(new LoomError("store_corrupt", "bad object")).hint).toContain("loom verify");
   });
 });
 
