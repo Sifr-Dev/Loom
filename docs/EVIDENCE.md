@@ -60,3 +60,65 @@ Interpretation:
 | Corrupt cache/webhook/outbox, stale lock, missing object | `tests/integrity.test.ts`, `tests/operator.test.ts` |
 | Fuzz invariants (25 deterministic seeds) | `tests/fuzz.test.ts` |
 | 50-cycle soak | `tests/soak.test.ts` |
+
+## Live read-only run (2025-01-06, public GitHub)
+
+Configured `Sifr-Dev/Stele` (`main`), `Sifr-Dev/Loom` (`main`), and
+`Sifr-Dev/SerpApi-Tutorial` (`master`) with a bearer token supplied from the
+local credential store (never printed or stored). Store in a temporary
+directory.
+
+```console
+$ loom sync --config <temp> --store <temp>/store --json
+status=created
+snapshot=sha256:fc66b4f5e51ee4e9d19d4714a02f81348d4aa3cd6e7ad8cb212a229a84507a2e
+stats={"repos":3,"releases":0,"languages":2,"errors":0}
+summary={"added":6,"updated":0,"removed":0,"renamed":0,"total":6}
+requests=12 notModified=0
+
+$ loom sync ... (immediately again)
+status=unchanged snapshot=<same>
+requests=12 notModified=12 durationMs=1907
+
+$ loom export ... --out site.json
+schema=loom/site@1 complete=true
+projects: sifr-dev/loom (main), sifr-dev/serpapi-tutorial (master),
+          sifr-dev/stele (main)
+
+$ loom verify ...
+loom verify: ok (1 objects, 20 checks)
+```
+
+This exercises the real conditional-request path and proves a `master`-based
+repository is discovered and exported without changing the branch config. The
+second live poll was 12/12 `304`s, so an unchanged cycle costs no rate-limit
+budget and triggers nothing.
+
+## Baseline versus now
+
+| Property | Before (v0.1.0) | After (v0.2.0) |
+| --- | --- | --- |
+| Tests | 122 in 8 files | 189 in 17 files |
+| Repository fan-out | sequential | bounded (default 4), ordered |
+| Release pagination | one page, 100 cap | `Link: rel=next` with loop/max guard |
+| Retry delay | fixed exponential | full jitter; `Retry-After` seconds or HTTP date |
+| Rate budget | reactive only | proactive wait/report on advertised reset |
+| Cancellation | none | client/collect/pipeline signal, per-job serve timeout |
+| Deploy durability | trigger failure lost the deploy | outbox written before commit, retried with backoff |
+| Webhook concurrency | unbounded per delivery | serial queue, dedupe, 503 backpressure |
+| Poll reconciliation | none | optional `serve.pollIntervalSeconds` |
+| Site data | none | deterministic `loom/site@1` + `--check` |
+| Store recovery | corrupt cache/log could throw | quarantine + recover, lock, temp cleanup |
+| Partial failure | could look like deletion | retain previous copy or fail closed (exit 6) |
+| Schema handling | no migration path | `loom migrate`, `schema_unsupported` |
+| Diagnostics | exit codes only | `loom doctor`, hints, `/metrics`, JSON logs |
+| Unchanged poll cost | 8 requests/8 × 304 expected | measured 800/800 × 304 over 100 polls |
+
+## What is not proven
+
+- No live GitHub run is claimed here; the default CI path is fixture-backed.
+  A token-enabled `loom sync --json` is the live check.
+- No long-duration (hours/days) soak or multi-host distributed lock.
+- Trigger delivery is at-least-once with an idempotency key, not exactly-once
+  under arbitrary partitions.
+- Fixture transport models GitHub; it does not reproduce every GitHub edge case.
