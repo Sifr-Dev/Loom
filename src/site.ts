@@ -9,6 +9,7 @@
  * gets a new `@2` and a migration note.
  */
 import { digestOf } from "./digest.ts";
+import { resolveRepoAlias } from "./diff.ts";
 import { byCodeUnit } from "./snapshot.ts";
 import type { HeadSnapshot, ReleaseSnapshot, RepoSnapshot, Snapshot, SnapshotError } from "./types.ts";
 
@@ -72,8 +73,15 @@ export type SiteRecord = {
   complete: boolean;
   /** Stable ordering by project id. */
   projects: SiteProject[];
+  /** Old repository id -> current id, resolved through alias chains. */
+  aliases: { from: string; to: string }[];
   /** Errors are metadata, never rendered as projects. */
   errors: SnapshotError[];
+};
+
+export type SiteRecordOptions = {
+  /** Config alias table, so a renamed project keeps a stable consumer mapping. */
+  aliases?: Record<string, string>;
 };
 
 function splitName(fullName: string): { owner: string; name: string } {
@@ -142,16 +150,21 @@ export function siteProject(repo: RepoSnapshot): SiteProject {
 }
 
 /** Build the site record. No timestamps of its own: same snapshot, same bytes. */
-export function buildSiteRecord(snapshot: Snapshot): SiteRecord {
+export function buildSiteRecord(snapshot: Snapshot, options: SiteRecordOptions = {}): SiteRecord {
   const projects = snapshot.payload.repos.map(siteProject).sort((a, b) => byCodeUnit(a.id, b.id));
   const errors = [...snapshot.payload.errors].sort(
     (a, b) => byCodeUnit(a.repo, b.repo) || byCodeUnit(a.code, b.code),
   );
+  const aliases = Object.keys(options.aliases ?? {})
+    .map((from) => ({ from: from.toLowerCase(), to: resolveRepoAlias(from, options.aliases ?? {}) }))
+    .filter((entry) => entry.from !== entry.to)
+    .sort((a, b) => byCodeUnit(a.from, b.from));
   return {
     schema: SITE_SCHEMA,
     snapshot: snapshot.id,
     complete: errors.every((error) => error.retained === true),
     projects,
+    aliases,
     errors,
   };
 }

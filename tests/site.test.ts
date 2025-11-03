@@ -20,6 +20,7 @@ describe("site record contract", () => {
     expect(a.site.schema).toBe(SITE_SCHEMA);
     expect(a.site.snapshot).toBe(a.snapshot.id);
     expect(a.site.complete).toBe(true);
+    expect(a.site.aliases).toEqual([]);
     expect(a.site.errors).toEqual([]);
     expect(canonicalize(a.site)).toBe(canonicalize(b.site));
     expect(siteDigest(a.site)).toBe(siteDigest(b.site));

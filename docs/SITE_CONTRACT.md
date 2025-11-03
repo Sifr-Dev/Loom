@@ -27,6 +27,8 @@ type SiteRecord = {
   /** False when a configured repository had no data and no previous copy. */
   complete: boolean;
   projects: SiteProject[];       // sorted by `id`
+  /** Old repository id -> current id, resolved through alias chains. */
+  aliases: { from: string; to: string }[];
   errors: SnapshotError[];       // metadata only; never rendered as projects
 };
 
@@ -92,7 +94,8 @@ type SnapshotError = {
    project entry. No site file is edited by hand.
 3. **Rename is an update, not a new project.** Once the repository is in the
    alias table, the project keeps its releases and head under the new `id`; the
-   diff carries `previousId`.
+   diff carries `previousId`, and `aliases` maps the old id to the new one so a
+   consumer can keep its identity.
 4. **A fetch failure is not a deletion.** With error tolerance and a previous
    snapshot, Loom retains the last good project and sets `retained: true` on the
    error. The site record stays complete; no deploy is triggered by the error.
