@@ -197,9 +197,10 @@ describe("product contract: rename and deletion", () => {
     expect(renamed.diff.renames.map((rename) => rename.to)).toContain("release:sifr-dev/stele-archive@v0.2.0");
     expect(sink.calls).toHaveLength(1);
 
-    const site = buildSiteRecord(renamed.snapshot);
+    const site = buildSiteRecord(renamed.snapshot, { aliases: renamedConfig.aliases });
     expect(site.projects.some((project) => project.id === "sifr-dev/stele-archive")).toBe(true);
     expect(site.projects.some((project) => project.id === "sifr-dev/stele")).toBe(false);
+    expect(site.aliases).toContainEqual({ from: "sifr-dev/stele", to: "sifr-dev/stele-archive" });
   });
 
   test("removing a repository removes its head and releases deterministically", async () => {
