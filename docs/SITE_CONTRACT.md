@@ -160,6 +160,9 @@ const projects = record.projects.filter((project) => !project.archived);
 4. commit the record to `loom-data` only if its bytes changed
 5. dispatch the site repository **once** when `status == "created"`
 
+The workflow restores `.loom` through the Actions cache, so scheduled runs keep
+their ETags and an unchanged poll remains conditional instead of cold.
+
 Set `vars.SITE_REPO` and `secrets.SITE_DISPATCH_TOKEN` to activate step 5.
 Set `secrets.LOOM_GITHUB_TOKEN` to raise the read rate limit. Without those, the
 record still publishes and the job warns instead of pretending it deployed.
