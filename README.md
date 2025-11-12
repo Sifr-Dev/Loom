@@ -26,6 +26,11 @@ The name is the loom: many public threads are drawn in, and one cloth comes out.
 - **Reads public state only.** A token may be supplied to raise the rate limit,
   but a response that is private, `internal`, or for a different repository than
   requested is rejected before anything is stored.
+- **Discovers new public repositories.** `discovery.owners` pages the public
+  owner listing, applies a deterministic archived/fork/include/exclude policy,
+  and unions it with explicit `repos`. A new public repository needs no Loom
+  config or site edit; a discovery failure aborts instead of looking like
+  deletions.
 - **Caches validators, not just bodies.** Every GitHub GET stores its ETag and
   body; the next run sends `If-None-Match` and replays the cached body on `304`.
   An unchanged cycle is cheap and proves itself in the stats (`notModified`).
@@ -57,7 +62,7 @@ Offline, from the recorded fixture — no token, no network:
 ```bash
 bun install
 bun run demo:sync
-bun src/cli.ts diff --fixture fixtures/github --store .loom-demo
+bun src/cli.ts diff --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
 bun src/cli.ts export --store .loom-demo --out site.json
 bun src/cli.ts verify --store .loom-demo
 bun src/cli.ts doctor --store .loom-demo
@@ -66,7 +71,7 @@ bun src/cli.ts doctor --store .loom-demo
 Observed:
 
 ```console
-$ bun src/cli.ts sync --fixture fixtures/github --store .loom-demo
+$ bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
 loom sync: created sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d35507fbd61e62 (2 repos, 4 releases, 0 not-modified)
   added   head:sifr-dev/loom
   added   head:sifr-dev/stele
@@ -77,7 +82,7 @@ loom sync: created sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d355
   added   repo:sifr-dev/loom
   added   repo:sifr-dev/stele
 
-$ bun src/cli.ts sync --fixture fixtures/github --store .loom-demo
+$ bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
 loom sync: unchanged sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d35507fbd61e62 (2 repos, 4 releases, 8 not-modified)
 
 $ bun src/cli.ts verify --store .loom-demo
@@ -143,6 +148,13 @@ it names the environment variable that holds each one.
   "releases": 3,
   "includeLatestCommit": true,
   "aliases": { "Sifr-Dev/OldName": "Sifr-Dev/NewName" },
+  "discovery": {
+    "owners": ["Sifr-Dev"],
+    "include": [],
+    "exclude": ["Sifr-Dev/Negative", "Sifr-Dev/Negative-Brand"],
+    "includeArchived": false,
+    "includeForks": false
+  },
   "store": ".loom",
   "triggers": [
     { "kind": "vercel", "urlEnv": "VERCEL_DEPLOY_HOOK_URL" },
@@ -160,6 +172,27 @@ are rejected. `store` must stay inside the project. Aliases are
 case-insensitive and chains are followed with cycle protection. `branches` is an
 allow-list for webhook pushes; the head is always read from the repository's
 GitHub default branch, so a `master` repository is not missed.
+
+`discovery.owners` makes new **public** repositories appear with no config or
+site edit. The owner listing is paginated; private/internal entries,
+archived repositories, and forks are excluded by default; `include`/`exclude`
+globs (`Sifr-Dev/*`, `Sifr-Dev/Ob?erse`) narrow the set deterministically.
+Explicit `repos` remain supported and bypass discovery policy. A discovery
+failure aborts the sync, so a partial list can never look like deletions.
+
+Privacy boundary: discovery reads the public owner/repository endpoints, filters
+any `private: true` or non-`public` visibility entry before it is even fetched,
+and the public guard runs again on every repository response. A token only
+raises the rate limit; it never widens what Loom will store. The site record is
+therefore a public-surface record, not an account dump.
+
+Required data versus curated enrichment: Loom emits every required generic
+project field (identity, description, topics, languages, counts, branch, URLs,
+timestamps, newest release, head). Site-only enrichment (tagline, category,
+maturity, flagship, narrative, capabilities, benchmarks) is never invented or
+required by Loom; the site overlays it by `project.id` and must render a generic
+card when no enrichment exists. See
+[docs/SITE_CONTRACT.md](docs/SITE_CONTRACT.md#required-data-versus-curated-enrichment).
 
 ## Store layout
 
@@ -201,6 +234,7 @@ src/
   migrate.ts                 on-disk schema migration
   github/
     client.ts                conditional GETs, Link pagination, jittered retry, rate budget
+    discovery.ts             paginated public-owner discovery + include/exclude policy
     guard.ts                 public-repo-only assertion
     collect.ts               bounded repo collection, retention on failure
     cache.ts, fixture.ts     ETag store with recovery; recorded-response transport
@@ -273,7 +307,7 @@ Security properties, tested:
 
 ```console
 $ export LOOM_WEBHOOK_SECRET="$(openssl rand -hex 32)"
-$ bun src/cli.ts serve --fixture fixtures/github --store .loom-demo --port 8787
+$ bun src/cli.ts serve --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo --port 8787
 loom serve: listening on http://127.0.0.1:8787
 loom serve: webhook path /webhook, secret from LOOM_WEBHOOK_SECRET
 loom serve: 2 watched repositories, 2 triggers
@@ -286,7 +320,7 @@ $ curl -s localhost:8787/healthz
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 189 tests, 17 files
+bun test               # 196 tests, 18 files
 bun run build          # bundles src/cli.ts to dist/cli.js
 bun run demo:determinism
 bun run bench          # measured conditional-request / deploy evidence
@@ -307,9 +341,11 @@ The test suite covers, among others: canonical JSON and digest stability, ETag
 `304` replay, pagination and page-loop refusal, `5xx` retry with jitter, `429`
 `Retry-After` as seconds and HTTP date, proactive rate-limit budget, an exhausted
 primary limit, transport retries, cancellation, the public-repo guard,
-content-addressed dedupe, atomic writes, tamper and missing-object detection,
-secret refusal, deterministic repeat syncs, diff add/update/remove, rename
-aliasing (including releases and chains), signature valid/invalid/sha1/
+paginated public-owner discovery with private/archived/fork/include/exclude
+policy, new-repository appearance/disappearance, generic site records without a
+dossier, content-addressed dedupe, atomic writes, tamper and missing-object
+detection, secret refusal, deterministic repeat syncs, diff add/update/remove,
+rename aliasing (including releases and chains), signature valid/invalid/sha1/
 malformed, signed timestamps and replay, delivery dedupe across restarts,
 trigger dry-run without network, trigger signing and redaction, queue
 ordering/dedupe/backpressure, outbox crash recovery, cache/webhook/outbox
@@ -349,7 +385,9 @@ Honest boundaries of the current implementation:
 - **Releases are bounded by config.** `releases` caps exported entries at 100;
   pagination is followed only up to that requested count.
 - **Aliases are manual.** Repository renames must be added to `aliases`;
-  GitHub's redirect metadata is not followed automatically.
+  GitHub's redirect metadata is not followed automatically. Discovery is
+  owner-scoped: a repository moved to another owner needs an explicit entry or
+  an added discovery owner.
 - **Secret scanning is pattern-based.** It catches GitHub, Slack, OpenAI, AWS,
   JWT, private-key, and Vercel hook shapes, and refuses to store them. It is a
   guardrail, not a guarantee.

@@ -56,7 +56,9 @@ jobs:
       - name: Poll public state
         id: sync
         env:
-          GITHUB_TOKEN: ${{ secrets.LOOM_GITHUB_TOKEN }}
+          # Built-in token is authenticated for public reads. A PAT in
+          # LOOM_GITHUB_TOKEN can raise the limit further.
+          GITHUB_TOKEN: ${{ secrets.LOOM_GITHUB_TOKEN || github.token }}
         run: |
           set +e
           bun src/cli.ts sync --json > sync.json
@@ -103,7 +105,7 @@ jobs:
           SITE_REPO: ${{ vars.SITE_REPO }}
         run: |
           gh api "repos/${SITE_REPO}/dispatches" \
-            -f event_type="loom-snapshot" \
+            -f event_type="loom-sync" \
             -f "client_payload[snapshot]=${{ steps.sync.outputs.snapshot }}" \
             -f "client_payload[site_record]=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/loom-data/site.json"
 

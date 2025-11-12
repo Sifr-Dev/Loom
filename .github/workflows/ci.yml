@@ -38,11 +38,11 @@ jobs:
         run: bun run build
 
       - name: Sync the recorded fixture
-        run: bun src/cli.ts sync --fixture fixtures/github --store .loom-demo --json
+        run: bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo --json
 
       - name: A second sync is unchanged
         run: |
-          bun src/cli.ts sync --fixture fixtures/github --store .loom-demo --json > second.json
+          bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo --json > second.json
           cat second.json
           grep -q '"status":"unchanged"' second.json
 
@@ -61,7 +61,7 @@ jobs:
       - name: Diff the store against itself
         run: |
           set +e
-          bun src/cli.ts diff --fixture fixtures/github --store .loom-demo
+          bun src/cli.ts diff --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
           code=$?
           set -e
           test "$code" -eq 7
