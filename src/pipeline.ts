@@ -1,14 +1,16 @@
 import type { LoomConfig } from "./config.ts";
+import { repoKey } from "./config.ts";
 import { diffSnapshots, type DiffResult } from "./diff.ts";
 import { LoomError } from "./errors.ts";
 import { collectSnapshot } from "./github/collect.ts";
+import { discoverRepositories } from "./github/discovery.ts";
 import { GitHubClient, type FetchLike } from "./github/client.ts";
 import { FileCache, MemoryCache, type ResponseCache } from "./github/cache.ts";
 import { createFixtureTransport, type FixtureFile, type FixtureTransport } from "./github/fixture.ts";
 import { buildSnapshot } from "./snapshot.ts";
 import { OUTBOX_SCHEMA, type Manifest, type Outbox, type SnapshotStore } from "./store.ts";
 import { dispatchTriggers, type PublicTriggerPlan, type TriggerEnv, type TriggerResult } from "./triggers.ts";
-import type { Snapshot, SnapshotError, SnapshotPayload, SnapshotStats } from "./types.ts";
+import type { Snapshot, SnapshotError, SnapshotPayload, SnapshotSource, SnapshotStats } from "./types.ts";
 import { snapshotStats } from "./types.ts";
 
 export type Logger = (message: string, detail?: Record<string, unknown>) => void;
@@ -78,23 +80,61 @@ function createClient(
 
 /** Read the configured source into a normalised, content-addressed snapshot. */
 export async function computeSnapshot(options: SourceOptions): Promise<ComputedSnapshot> {
-  if (options.config.repos.length === 0) {
-    throw new LoomError("config_invalid", "no repositories configured; add repos to loom.config.json");
+  const explicit = options.config.repos;
+  const discovery = options.config.discovery;
+  if (explicit.length === 0 && discovery.owners.length === 0) {
+    throw new LoomError(
+      "config_invalid",
+      "no repositories configured; add repos or discovery.owners to loom.config.json",
+    );
   }
 
   const fixture = options.fixtureDir ? await loadFixture(options.fixtureDir) : null;
   const cache = options.cache === null ? new MemoryCache() : (options.cache ?? new MemoryCache());
   const client = createClient(options, cache, fixture?.baseUrl ?? options.config.githubBaseUrl, fixture?.transport ?? null);
 
+  let discovered: string[] = [];
+  let discoverySource: SnapshotSource["discovery"] | undefined;
+  if (discovery.owners.length > 0) {
+    const result = await discoverRepositories({
+      client,
+      config: discovery,
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.logger ? { logger: options.logger } : {}),
+    });
+    discovered = result.repos;
+    discoverySource = {
+      owners: result.owners,
+      include: [...discovery.include].sort(),
+      exclude: [...discovery.exclude].sort(),
+      includeArchived: discovery.includeArchived,
+      includeForks: discovery.includeForks,
+      selected: result.repos.length,
+    };
+  }
+
+  const seen = new Set<string>();
+  const requests: string[] = [];
+  for (const repo of [...explicit, ...discovered]) {
+    const key = repoKey(repo);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    requests.push(repo);
+  }
+  if (requests.length === 0) {
+    throw new LoomError("config_invalid", "discovery selected no repositories; refusing an empty snapshot");
+  }
+
   const payload = await collectSnapshot({
     client,
-    repos: options.config.repos,
+    repos: requests,
     releases: options.config.releases,
     includeLatestCommit: options.config.includeLatestCommit,
     ...(options.tolerateErrors ? { tolerateErrors: true } : {}),
     ...(options.previous ? { previous: options.previous } : {}),
     ...(options.concurrency ? { concurrency: options.concurrency } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
+    ...(discoverySource ? { discovery: discoverySource } : {}),
     ...(options.logger ? { logger: options.logger } : {}),
   });
 

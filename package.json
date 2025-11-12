@@ -42,12 +42,12 @@
     "bench": "bun scripts/benchmark.ts",
     "verify": "bun run typecheck && bun run test && bun run build && bun run demo:sync && bun run demo:determinism",
     "prepack": "bun run typecheck && bun test && bun run build",
-    "demo:sync": "bun src/cli.ts sync --fixture fixtures/github --store .loom-demo --json",
+    "demo:sync": "bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo --json",
     "demo:determinism": "bun scripts/determinism.ts",
-    "demo:serve": "bun src/cli.ts serve --fixture fixtures/github --store .loom-demo --port 8787 --secret-env LOOM_WEBHOOK_SECRET"
+    "demo:serve": "bun src/cli.ts serve --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo --port 8787 --secret-env LOOM_WEBHOOK_SECRET"
   },
   "devDependencies": {
-    "@types/bun": "^1.3.1",
+    "@types/bun": "^1.3.2",
     "typescript": "^6.0.0-dev.20250801"
   }
 }

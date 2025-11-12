@@ -33,9 +33,26 @@ export type ServeConfig = {
   syncTimeoutSeconds: number;
 };
 
+/**
+ * Automatic public-repository discovery for one or more owners. Discovery is
+ * deliberately a policy, not a crawler: only public repositories are eligible,
+ * archived/fork entries are excluded unless explicitly allowed, and include/
+ * exclude globs make the selected set reviewable and deterministic.
+ */
+export type DiscoveryConfig = {
+  /** GitHub user or organization logins (not repository names). */
+  owners: string[];
+  /** `owner/name` globs; when non-empty, a repository must match one. */
+  include: string[];
+  /** `owner/name` globs; a match always wins over include and defaults. */
+  exclude: string[];
+  includeArchived: boolean;
+  includeForks: boolean;
+};
+
 export type LoomConfig = {
   schema: typeof CONFIG_SCHEMA;
-  /** Public repositories, `owner/name`. */
+  /** Explicit public repositories, `owner/name`. May be empty with discovery. */
   repos: string[];
   /** Branches whose pushes are considered deploy-relevant. */
   branches: string[];
@@ -44,6 +61,8 @@ export type LoomConfig = {
   includeLatestCommit: boolean;
   /** Old repository id -> new repository id, for renames. */
   aliases: Record<string, string>;
+  /** Automatic public-owner discovery. */
+  discovery: DiscoveryConfig;
   store: string;
   githubBaseUrl: string;
   triggers: TriggerConfig[];
@@ -59,6 +78,7 @@ export const DEFAULT_CONFIG: LoomConfig = {
   releases: 5,
   includeLatestCommit: true,
   aliases: {},
+  discovery: { owners: [], include: [], exclude: [], includeArchived: false, includeForks: false },
   store: ".loom",
   githubBaseUrl: "https://api.github.com",
   triggers: [],
@@ -74,6 +94,7 @@ export const DEFAULT_CONFIG: LoomConfig = {
 
 const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 const REPO_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
+const GLOB_SEGMENT = /^[A-Za-z0-9._?*-]{1,100}$/;
 
 /** Validates `owner/name` and rejects path tricks. */
 export function isRepoName(value: string): boolean {
@@ -82,6 +103,32 @@ export function isRepoName(value: string): boolean {
   if (parts.length !== 2) return false;
   const [owner, repo] = parts as [string, string];
   return OWNER_PATTERN.test(owner) && REPO_PATTERN.test(repo) && repo !== "." && repo !== "..";
+}
+
+/** Validates a discovery include/exclude glob such as `Sifr-Dev/*`. */
+export function isRepoGlob(value: string): boolean {
+  if (value.length === 0 || value.length > 140 || value.includes("..") || value.includes("//")) return false;
+  const parts = value.split("/");
+  if (parts.length !== 2) return false;
+  const [owner, repo] = parts as [string, string];
+  return (
+    GLOB_SEGMENT.test(owner) &&
+    GLOB_SEGMENT.test(repo) &&
+    repo !== "." &&
+    repo !== ".." &&
+    owner !== "." &&
+    owner !== ".."
+  );
+}
+
+/** Case-insensitive `*`/`?` glob over `owner/name`. Deterministic by construction. */
+export function repoGlobMatches(pattern: string, repo: string): boolean {
+  const source = pattern
+    .toLowerCase()
+    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+    .replace(/\*/g, ".*")
+    .replace(/\?/g, ".");
+  return new RegExp(`^${source}$`).test(repo.toLowerCase());
 }
 
 /** Normalises `owner/name` for case-insensitive comparison (GitHub names are case-insensitive). */
@@ -150,6 +197,53 @@ function parseTriggers(value: unknown): TriggerConfig[] {
         throw configError(`${path}.kind is unknown: ${kind}`);
     }
   });
+}
+
+function parseDiscovery(value: unknown): DiscoveryConfig {
+  if (value === undefined) {
+    return { owners: [], include: [], exclude: [], includeArchived: false, includeForks: false };
+  }
+  const root = expectObject(value, "discovery");
+  const owners: string[] = [];
+  if (root["owners"] !== undefined) {
+    if (!Array.isArray(root["owners"])) throw configError("discovery.owners must be an array of GitHub logins");
+    const seen = new Set<string>();
+    for (const [index, entry] of root["owners"].entries()) {
+      const owner = expectString(entry, `discovery.owners[${index}]`);
+      if (!OWNER_PATTERN.test(owner)) throw configError(`discovery.owners[${index}] is not a GitHub login: ${owner}`);
+      const key = owner.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      owners.push(owner);
+    }
+  }
+
+  const globs = (name: string): string[] => {
+    const raw = root[name];
+    if (raw === undefined) return [];
+    if (!Array.isArray(raw)) throw configError(`discovery.${name} must be an array of owner/name globs`);
+    const out: string[] = [];
+    for (const [index, entry] of raw.entries()) {
+      const pattern = expectString(entry, `discovery.${name}[${index}]`);
+      if (!isRepoGlob(pattern)) throw configError(`discovery.${name}[${index}] is not an owner/name glob: ${pattern}`);
+      out.push(pattern);
+    }
+    return out;
+  };
+
+  return {
+    owners,
+    include: globs("include"),
+    exclude: globs("exclude"),
+    includeArchived:
+      root["includeArchived"] === undefined
+        ? false
+        : expectBoolean(root["includeArchived"], "discovery.includeArchived"),
+    includeForks:
+      root["includeForks"] === undefined
+        ? false
+        : expectBoolean(root["includeForks"], "discovery.includeForks"),
+  };
 }
 
 /** Parse configuration, filling defaults and validating every field. */
@@ -223,6 +317,8 @@ export function parseConfig(raw: unknown): LoomConfig {
     }
     merged.aliases = out;
   }
+
+  merged.discovery = parseDiscovery(root["discovery"]);
 
   merged.triggers = parseTriggers(root["triggers"]);
 

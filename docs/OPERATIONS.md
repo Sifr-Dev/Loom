@@ -70,19 +70,25 @@ default. `--quiet` suppresses logs, not command output.
 ## Sync loop
 
 1. `githubBaseUrl` + conditional GET per endpoint, ETag cache replayed on 304.
-2. Repositories collected with bounded fan-out (default 4; `--concurrency`).
+2. When `discovery.owners` is non-empty, Loom asks `/users/{owner}` for the
+   account type, then pages `/users|orgs/{owner}/repos?type=public`. Only public
+   entries are eligible; private/internal, archived, and fork entries are
+   dropped unless policy includes them, then `include`/`exclude` globs narrow
+   the set. Explicit `repos` are always included. A discovery error aborts the
+   sync before any commit, so a partial page can never look like a deletion.
+3. Repositories collected with bounded fan-out (default 4; `--concurrency`).
    Releases paginate through `Link: rel="next"` up to `maxPages` with loop
    detection.
-3. Transient failures (5xx, 408, 425, 429, transport) retry with full jitter.
+4. Transient failures (5xx, 408, 425, 429, transport) retry with full jitter.
    `Retry-After` accepts seconds or an HTTP date. Before the next request Loom
    honours an advertised `x-ratelimit-remaining: 0`; a reset beyond
    `maxRateLimitWaitMs` is reported as `rate_limit_exhausted`, never slept for
    an hour.
-4. The payload is normalised (sorted repositories, releases, topics, errors) and
+5. The payload is normalised (sorted repositories, releases, topics, errors) and
    content-addressed. Unchanged state produces the same id and no commit.
-5. A changed snapshot is committed, then a durable outbox is written, then
-   triggers run. The outbox clears only after all non-skipped triggers succeed.
-6. `site.json` is exported by the site workflow from the committed snapshot.
+6. A changed snapshot writes the durable outbox, then commits, then runs
+   triggers. The outbox clears only after all configured triggers succeed.
+7. `site.json` is exported by the site workflow from the committed snapshot.
 
 The default branch comes from GitHub metadata, not from `branches`. A repository
 whose default branch is `master` is watched correctly; `branches` is an

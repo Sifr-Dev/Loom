@@ -23,6 +23,10 @@
 
 - **يقرأ الحالة العامة فقط.** يمكن تمرير رمز (token) لرفع حدّ المعدّل، لكن أي
   استجابة خاصة أو `internal` أو لمستودع مختلف عن المطلوب تُرفض قبل تخزين أي شيء.
+- **يكتشف المستودعات العامة الجديدة.** تُصفّح `discovery.owners` قائمة المالك
+  العامة وتطبّق سياسة حتمية للمؤرشفة/الشوكة/التضمين/الاستبعاد، ثم توحّدها مع
+  `repos` الصريحة. مستودع عام جديد لا يحتاج تعديل إعداد Loom أو مصدر الموقع؛ وفشل
+  الاكتشاف يُجهض المزامنة بدل أن يبدو كحذف.
 - **يُخزّن المُتحقِّقات، لا الأجسام فقط.** كل طلب GET إلى GitHub يخزّن ETag والجسم؛
   ويرسل التشغيل التالي `If-None-Match` ويعيد تشغيل الجسم المُخزَّن عند `304`. ودورة
   بلا تغيير زهيدة وتُثبت نفسها في الإحصاءات (`notModified`).
@@ -49,14 +53,14 @@
 ```bash
 bun install
 bun run demo:sync
-bun src/cli.ts diff --fixture fixtures/github --store .loom-demo
+bun src/cli.ts diff --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
 bun src/cli.ts verify --store .loom-demo
 ```
 
 المرصود:
 
 ```console
-$ bun src/cli.ts sync --fixture fixtures/github --store .loom-demo
+$ bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
 loom sync: created sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d35507fbd61e62 (2 repos, 4 releases, 0 not-modified)
   added   head:sifr-dev/loom
   added   head:sifr-dev/stele
@@ -67,7 +71,7 @@ loom sync: created sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d355
   added   repo:sifr-dev/loom
   added   repo:sifr-dev/stele
 
-$ bun src/cli.ts sync --fixture fixtures/github --store .loom-demo
+$ bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
 loom sync: unchanged sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d35507fbd61e62 (2 repos, 4 releases, 8 not-modified)
 
 $ bun src/cli.ts verify --store .loom-demo
@@ -238,7 +242,7 @@ src/
 
 ```console
 $ export LOOM_WEBHOOK_SECRET="$(openssl rand -hex 32)"
-$ bun src/cli.ts serve --fixture fixtures/github --store .loom-demo --port 8787
+$ bun src/cli.ts serve --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo --port 8787
 loom serve: listening on http://127.0.0.1:8787
 loom serve: webhook path /webhook, secret from LOOM_WEBHOOK_SECRET
 loom serve: 2 watched repositories, 2 triggers
@@ -251,7 +255,7 @@ $ curl -s localhost:8787/healthz
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 189 اختبارًا، 17 ملفًا
+bun test               # 196 اختبارًا، 18 ملفًا
 bun run build          # bundles src/cli.ts to dist/cli.js
 bun run demo:determinism
 bun run bench          # دليل مقاس للطلبات الشرطية وإعادة النشر

@@ -11,7 +11,7 @@ $ bun run typecheck
 tsc --noEmit                                  # clean, strict + noUncheckedIndexedAccess
 
 $ bun test
-189 pass, 0 fail, 843 expect() calls across 17 files
+196 pass, 0 fail, 894 expect() calls across 18 files
 
 $ bun run build
 Bundled 41 modules; dist/cli.js ~86 KB
@@ -48,8 +48,11 @@ Interpretation:
 
 | Contract | Test |
 | --- | --- |
-| New public repo → new snapshot + site record, no hand edit | `tests/contract.test.ts` “produces a new deterministic snapshot…” |
-| Metadata + release + head changes → precise fields, 1 trigger | “…produce one trigger” |
+| New public repo → new snapshot + site record, no hand edit | `tests/discovery.test.ts` “new repo appears…” |
+| Discovery policy: private/archived/fork/include/exclude | `tests/discovery.test.ts` policy tests |
+| Discovery disappearance is deterministic | “a repository that disappears…” |
+| Discovery failure is fail-closed | “a discovery failure is fail-closed…” |
+| Metadata + release + head changes → precise fields, 1 trigger | `tests/contract.test.ts` “…produce one trigger” |
 | Unchanged poll → 8/8 304s, no trigger | “an unchanged poll is cheap…” |
 | Rename → aliased updates, release tags preserved, 1 trigger | “a rename is one aliased update…” |
 | Delete → deterministic removes of head/releases/repo | “removing a repository removes…” |
@@ -94,11 +97,43 @@ repository is discovered and exported without changing the branch config. The
 second live poll was 12/12 `304`s, so an unchanged cycle costs no rate-limit
 budget and triggers nothing.
 
+## Live public-owner discovery (2025-01-06, public GitHub)
+
+Same token, `repos: []`, `discovery.owners: ["Sifr-Dev"]`,
+`exclude: ["Sifr-Dev/Negative","Sifr-Dev/Negative-Brand","Sifr-Dev/register"]`,
+archived/fork excluded, store in a temporary directory:
+
+```console
+$ loom sync --config <discovery> --store <temp>/store --json
+status=created
+snapshot=sha256:c4f50fcbe16d56a9e4a46b063353cbdceaab46bd382b0fbfa9fd1ebfe45fc779
+stats={"repos":40,"releases":14,"languages":26,"errors":0}
+requests=164 notModified=0
+
+$ loom sync ... (immediately again)
+status=unchanged snapshot=<same> requests=164 notModified=164 durationMs=28750
+
+$ loom export ...
+schema=loom/site@1 complete=true projects=40
+sifr-dev/aperture  defaultBranch=main    head=91b82328d8a3
+sifr-dev/flux      defaultBranch=master  head=78118f36111c
+```
+
+Discovery selected 40 public repositories from the owner listing, including
+`Aperture` and `Flux` that were absent from the old hand-maintained config, and
+recognised `Flux`'s `master` default branch. Private/archived/fork entries were
+excluded by policy. The second poll was 164/164 `304`s with no commit.
+`Obverse` was not public at this run (`GET /repos/Sifr-Dev/Obverse` → 404); the
+recorded `github-discovery-obverse` fixture is the deterministic proof for that
+appearance, and the live path will pick it up with no config change once public.
+
 ## Baseline versus now
 
 | Property | Before (v0.1.0) | After (v0.2.0) |
 | --- | --- | --- |
-| Tests | 122 in 8 files | 189 in 17 files |
+| Tests | 122 in 8 files | 196 in 18 files |
+| Repository source | explicit only | explicit + paginated public-owner discovery |
+| New public repo | manual config edit | automatic snapshot + generic site record |
 | Repository fan-out | sequential | bounded (default 4), ordered |
 | Release pagination | one page, 100 cap | `Link: rel=next` with loop/max guard |
 | Retry delay | fixed exponential | full jitter; `Retry-After` seconds or HTTP date |

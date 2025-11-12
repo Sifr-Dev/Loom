@@ -88,10 +88,34 @@ type SnapshotError = {
 ## Guarantees
 
 1. **Public state only.** A private/internal response is rejected before any
-   record is produced. Visibility is always `"public"`.
-2. **Adding a repository is data, not a code change.** Add `owner/name` to
-   `repos`; the next sync emits a new snapshot, a `repo:` addition event, and a
-   project entry. No site file is edited by hand.
+   record is produced. Visibility is always `"public"`. Owner discovery filters
+   private/internal listings before fetching; the guard runs again on each
+   repository response.
+
+## Required data versus curated enrichment
+
+Loom owns the **required generic record** for every selected repository. These
+fields are always emitted, with `null`/empty as the explicit absence value:
+
+- identity: `id`, `slug`, `owner`, `name`, `fullName`, `htmlUrl`;
+- presentation-safe public metadata: `description`, `homepage`, `topics`,
+  `language`, `languages`, `license`, `topics`;
+- state: `stars`, `forks`, `watchers`, `openIssues`, `archived`, `fork`,
+  `defaultBranch`, timestamps;
+- activity: `release`, `releases`, `head`.
+
+The site owns **curated enrichment**: tagline, category, maturity, flagship
+status, morphology, narrative, capabilities, benchmarks, related projects, and
+any hand-written claims. Loom never emits these fields and never requires them.
+The site must overlay enrichment by `project.id` (or stable `slug`) and fall back
+to a generic card when a newly discovered project has no dossier yet.
+
+This is what makes a new public repository a data event only: no Loom config, no
+site source edit, and no fabricated dossier fields.
+2. **Adding a repository is data, not a code change.** If its owner is in
+   `discovery.owners`, the next sync emits a new snapshot, a `repo:` addition
+   event, and a project entry with no Loom config or site source edit. Explicit
+   `repos` entries remain supported for pinning.
 3. **Rename is an update, not a new project.** Once the repository is in the
    alias table, the project keeps its releases and head under the new `id`; the
    diff carries `previousId`, and `aliases` maps the old id to the new one so a
@@ -114,6 +138,24 @@ type SnapshotError = {
    outbox pending. The next run retries with exponential backoff; a failed
    deploy is never reported as success.
 
+## Discovery policy
+
+`discovery.owners` is the default source for the Negative surface. For each
+owner Loom resolves the account type, pages the public repository listing, and
+applies this deterministic order:
+
+1. reject `private: true` or non-`public` visibility;
+2. reject a full name whose owner is not the configured owner;
+3. reject archived repositories unless `includeArchived`;
+4. reject forks unless `includeForks`;
+5. reject any `exclude` glob match;
+6. if `include` is non-empty, require at least one match.
+
+Explicit `repos` entries are added after discovery and are not subject to the
+policy. Results are de-duplicated case-insensitively and sorted, so the same
+GitHub state produces the same record. A discovery/API failure aborts the sync
+before commit; a partial page is never interpreted as deletion.
+
 ## Site consumption
 
 The reference workflow publishes the record on the `loom-data` branch:
@@ -123,7 +165,7 @@ https://raw.githubusercontent.com/Sifr-Dev/Loom/loom-data/site.json
 ```
 
 The site repository listens for `repository_dispatch` with
-`event_type: loom-snapshot` and reads `client_payload.snapshot`,
+`event_type: loom-sync` and reads `client_payload.snapshot`,
 `client_payload.site_record`. It must:
 
 1. validate `schema === "loom/site@1"` and `complete === true`;
@@ -154,7 +196,8 @@ const projects = record.projects.filter((project) => !project.archived);
 
 `.github/workflows/site-sync.yml` polls every 30 minutes:
 
-1. `loom sync --json` (conditional GitHub requests; unchanged polls are 304s)
+1. `loom sync --json` (paginated owner discovery + conditional GitHub requests;
+   unchanged polls are 304s)
 2. fail the job on any non-zero exit; never deploy a partial snapshot
 3. `loom export --out site.json`
 4. commit the record to `loom-data` only if its bytes changed
@@ -164,5 +207,6 @@ The workflow restores `.loom` through the Actions cache, so scheduled runs keep
 their ETags and an unchanged poll remains conditional instead of cold.
 
 Set `vars.SITE_REPO` and `secrets.SITE_DISPATCH_TOKEN` to activate step 5.
-Set `secrets.LOOM_GITHUB_TOKEN` to raise the read rate limit. Without those, the
+`secrets.LOOM_GITHUB_TOKEN` is optional; the workflow falls back to the
+built-in `github.token` for authenticated public reads. Without `SITE_REPO` the
 record still publishes and the job warns instead of pretending it deployed.

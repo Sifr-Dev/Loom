@@ -1,6 +1,13 @@
 import { assertRepoRequest, assertPublicRepo } from "./guard.ts";
 import type { GitHubClient } from "./client.ts";
-import type { HeadSnapshot, ReleaseSnapshot, RepoSnapshot, SnapshotError, SnapshotPayload } from "../types.ts";
+import type {
+  HeadSnapshot,
+  ReleaseSnapshot,
+  RepoSnapshot,
+  SnapshotError,
+  SnapshotPayload,
+  SnapshotSource,
+} from "../types.ts";
 import { LoomError, describeError } from "../errors.ts";
 import { SNAPSHOT_SCHEMA } from "../types.ts";
 import { CancelledError, mapLimitSettled } from "../concurrency.ts";
@@ -18,6 +25,8 @@ export type CollectOptions = {
   /** Maximum repository fan-out. GitHub limits are per token, not per socket. */
   concurrency?: number;
   signal?: AbortSignal;
+  /** Provenance for owner discovery, when it contributed to `repos`. */
+  discovery?: SnapshotSource["discovery"];
   logger?: (message: string, detail?: Record<string, unknown>) => void;
 };
 
@@ -227,6 +236,7 @@ export async function collectSnapshot(options: CollectOptions): Promise<Snapshot
       repos: requests,
       releases: options.releases ?? 0,
       includeLatestCommit: options.includeLatestCommit !== false,
+      ...(options.discovery ? { discovery: options.discovery } : {}),
     },
     repos,
     errors,
