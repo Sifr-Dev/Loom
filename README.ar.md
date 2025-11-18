@@ -137,6 +137,13 @@ bun src/cli.ts sync --dispatch    # fire configured triggers if the snapshot cha
   "releases": 3,
   "includeLatestCommit": true,
   "aliases": { "Sifr-Dev/OldName": "Sifr-Dev/NewName" },
+  "discovery": {
+    "owners": ["Sifr-Dev"],
+    "include": [],
+    "exclude": ["Sifr-Dev/Negative", "Sifr-Dev/Negative-Brand"],
+    "includeArchived": false,
+    "includeForks": false
+  },
   "store": ".loom",
   "triggers": [
     { "kind": "vercel", "urlEnv": "VERCEL_DEPLOY_HOOK_URL" },
@@ -151,6 +158,13 @@ bun src/cli.ts sync --dispatch    # fire configured triggers if the snapshot cha
 يجب أن تكون مدخلات `repos` بصيغة `owner/name`؛ ويُرفض `..` والشرطات المائلة
 الإضافية ومحارف التحكّم. ويجب أن يبقى `store` داخل المشروع. والأسماء البديلة غير
 حسّاسة لحالة الأحرف، وتُتبَع السلاسل مع حماية من الدوران.
+
+`discovery.owners` يجعل المستودعات العامة الجديدة تظهر دون تعديل إعداد Loom أو
+مصدر الموقع. تُصفّح قائمة المالك، وتُستبعد المدخلات الخاصة/الداخلية والمؤرشفة
+والشوكات افتراضيًا، وتُضيّق أنماط `include`/`exclude` المجموعة حتميًا. تبقى
+`repos` الصريحة مدعومة، وفشل الاكتشاف يُجهض المزامنة كي لا يبدو الحذف الجزئي
+حقيقيًا. الحدود: المستودعات العامة فقط؛ الرمز يرفع حدّ المعدّل ولا يوسّع ما
+يُخزَّن.
 
 ## تخطيط المخزن
 
@@ -255,7 +269,7 @@ $ curl -s localhost:8787/healthz
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 196 اختبارًا، 18 ملفًا
+bun test               # 197 اختبارًا، 18 ملفًا
 bun run build          # bundles src/cli.ts to dist/cli.js
 bun run demo:determinism
 bun run bench          # دليل مقاس للطلبات الشرطية وإعادة النشر

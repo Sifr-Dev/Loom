@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { parseConfig, repoGlobMatches } from "../src/config.ts";
 import { discoverRepositories } from "../src/github/discovery.ts";
@@ -206,6 +209,35 @@ describe("discovery end to end: a repository becomes public", () => {
     ]);
     expect((await store.head())?.payload.repos.map((repo) => repo.id)).toEqual(["sifr-dev/loom"]);
     expect(buildSiteRecord(disappeared.snapshot).projects.map((project) => project.id)).toEqual(["sifr-dev/loom"]);
+  });
+
+  test("a discovered rename is paired through aliases, not add plus remove", async () => {
+    const store = await freshStore();
+    const config = discoveryConfig({
+      aliases: { "Sifr-Dev/Obverse": "Sifr-Dev/Obverse-Archive" },
+    });
+    await runSync({ config, store, fixtureDir: fixtureDir("github-discovery-obverse") });
+
+    const routes = readFixtureNamed("github-discovery-obverse");
+    const renamed = JSON.parse(JSON.stringify(routes).replaceAll("Obverse", "Obverse-Archive"));
+    const dir = mkdtempSync(join(tmpdir(), "loom-discovery-rename-"));
+    cleanups.push(async () => {
+      await rm(dir, { recursive: true, force: true });
+    });
+    writeFileSync(join(dir, "responses.json"), JSON.stringify(renamed));
+
+    const outcome = await runSync({ config, store, fixtureDir: dir });
+    expect(outcome.status).toBe("created");
+    expect(outcome.diff.summary.added).toBe(0);
+    expect(outcome.diff.summary.removed).toBe(0);
+    expect(outcome.diff.summary.renamed).toBeGreaterThanOrEqual(3);
+    const repoEvent = outcome.diff.events.find((event) => event.id === "repo:sifr-dev/obverse-archive");
+    expect(repoEvent?.kind).toBe("updated");
+    expect(repoEvent?.previousId).toBe("repo:sifr-dev/obverse");
+    expect(buildSiteRecord(outcome.snapshot, { aliases: config.aliases }).aliases).toContainEqual({
+      from: "sifr-dev/obverse",
+      to: "sifr-dev/obverse-archive",
+    });
   });
 
   test("a discovery failure is fail-closed and never looks like deletions", async () => {

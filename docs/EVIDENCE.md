@@ -11,7 +11,7 @@ $ bun run typecheck
 tsc --noEmit                                  # clean, strict + noUncheckedIndexedAccess
 
 $ bun test
-196 pass, 0 fail, 894 expect() calls across 18 files
+197 pass, 0 fail, 901 expect() calls across 18 files
 
 $ bun run build
 Bundled 41 modules; dist/cli.js ~86 KB
@@ -51,6 +51,7 @@ Interpretation:
 | New public repo → new snapshot + site record, no hand edit | `tests/discovery.test.ts` “new repo appears…” |
 | Discovery policy: private/archived/fork/include/exclude | `tests/discovery.test.ts` policy tests |
 | Discovery disappearance is deterministic | “a repository that disappears…” |
+| Discovered rename pairs through aliases | “a discovered rename is paired…” |
 | Discovery failure is fail-closed | “a discovery failure is fail-closed…” |
 | Metadata + release + head changes → precise fields, 1 trigger | `tests/contract.test.ts` “…produce one trigger” |
 | Unchanged poll → 8/8 304s, no trigger | “an unchanged poll is cheap…” |
@@ -127,11 +128,30 @@ excluded by policy. The second poll was 164/164 `304`s with no commit.
 recorded `github-discovery-obverse` fixture is the deterministic proof for that
 appearance, and the live path will pick it up with no config change once public.
 
+## Live scheduled workflow and dispatch (2025-01-06)
+
+`gh workflow run site-sync.yml -R Sifr-Dev/Loom` completed successfully as run
+`46435282515`. It used the configured `SITE_REPO=Sifr-Dev/Negative` variable and
+the `SITE_DISPATCH_TOKEN` secret (presence verified; value never printed).
+
+- published `site.json` on `loom-data` at commit `b522571` (48,347 bytes,
+  `schema=loom/site@1`, `complete=true`, 40 projects);
+- dispatched exactly one site run, `46435365206` in `Sifr-Dev/Negative`, which
+  completed successfully (event `repository_dispatch`, title `loom-sync`);
+- a second immediate `loom sync` against the same discovery config was
+  `unchanged` with 164/164 `304`s.
+
+Important boundary: the site workflow that received the dispatch still uses its
+own hardcoded 38-repository config and did not consume the 40-project
+`loom-data` record. The Loom side is automatic; the site receiver update is
+tracked with worker2 in `Sifr-Dev/Negative#1`. This is a remaining integration
+limitation, not a claim that the site already renders the new repositories.
+
 ## Baseline versus now
 
 | Property | Before (v0.1.0) | After (v0.2.0) |
 | --- | --- | --- |
-| Tests | 122 in 8 files | 196 in 18 files |
+| Tests | 122 in 8 files | 197 in 18 files |
 | Repository source | explicit only | explicit + paginated public-owner discovery |
 | New public repo | manual config edit | automatic snapshot + generic site record |
 | Repository fan-out | sequential | bounded (default 4), ordered |
