@@ -1,9 +1,6 @@
 {
   "schema": "loom/config@1",
-  "repos": [
-    "Sifr-Dev/Stele",
-    "Sifr-Dev/Loom"
-  ],
+  "repos": [],
   "branches": [
     "main"
   ],
