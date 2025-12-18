@@ -226,7 +226,7 @@ describe("discovery end to end: a repository becomes public", () => {
     });
     writeFileSync(join(dir, "responses.json"), JSON.stringify(renamed));
 
-    const outcome = await runSync({ config, store, fixtureDir: dir });
+    const outcome = await runSync({ config, store, fixtureDir: dir, cache: null });
     expect(outcome.status).toBe("created");
     expect(outcome.diff.summary.added).toBe(0);
     expect(outcome.diff.summary.removed).toBe(0);

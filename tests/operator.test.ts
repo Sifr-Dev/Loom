@@ -95,6 +95,23 @@ describe("export command", () => {
 });
 
 describe("doctor", () => {
+  test("a discovery-only config counts as configured", async () => {
+    const dir = await workspace();
+    await writeFile(
+      join(dir, "loom.config.json"),
+      JSON.stringify({
+        schema: "loom/config@1",
+        repos: [],
+        discovery: { owners: ["Sifr-Dev"], exclude: ["Sifr-Dev/Negative"] },
+        store: ".loom",
+      }),
+      "utf8",
+    );
+    const { run, text } = cli(dir);
+    expect(await run(["doctor"])).toBe(EXIT.ok);
+    expect(text()).toContain("1 discovery owner");
+  });
+
   test("an empty store is a warning, not a failure", async () => {
     const dir = await workspace();
     const { run, text } = cli(dir);
