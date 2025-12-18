@@ -11,7 +11,7 @@ $ bun run typecheck
 tsc --noEmit                                  # clean, strict + noUncheckedIndexedAccess
 
 $ bun test
-197 pass, 0 fail, 901 expect() calls across 18 files
+198 pass, 0 fail, 903 expect() calls across 18 files
 
 $ bun run build
 Bundled 41 modules; dist/cli.js ~86 KB
@@ -151,7 +151,7 @@ limitation, not a claim that the site already renders the new repositories.
 
 | Property | Before (v0.1.0) | After (v0.2.0) |
 | --- | --- | --- |
-| Tests | 122 in 8 files | 197 in 18 files |
+| Tests | 122 in 8 files | 198 in 18 files |
 | Repository source | explicit only | explicit + paginated public-owner discovery |
 | New public repo | manual config edit | automatic snapshot + generic site record |
 | Repository fan-out | sequential | bounded (default 4), ordered |
