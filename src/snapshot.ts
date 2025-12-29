@@ -30,6 +30,32 @@ export function normalizeSnapshot(payload: SnapshotPayload): SnapshotPayload {
           if (left !== right) return left > right ? -1 : 1;
           return byCodeUnit(a.tag, b.tag);
         }),
+      ...(repo.branches
+        ? {
+            branches: [...repo.branches].sort(
+              (a, b) => Number(b.default) - Number(a.default) || byCodeUnit(a.name, b.name),
+            ),
+          }
+        : {}),
+      ...(repo.commitComments
+        ? {
+            commitComments: [...repo.commitComments].sort(
+              (a, b) =>
+                byCodeUnit(b.createdAt ?? "", a.createdAt ?? "") || byCodeUnit(String(a.id), String(b.id)),
+            ),
+          }
+        : {}),
+      ...(repo.issueComments
+        ? {
+            issueComments: [...repo.issueComments].sort(
+              (a, b) =>
+                byCodeUnit(b.createdAt ?? "", a.createdAt ?? "") || byCodeUnit(String(a.id), String(b.id)),
+            ),
+          }
+        : {}),
+      ...(repo.workflows
+        ? { workflows: [...repo.workflows].sort((a, b) => byCodeUnit(String(a.id), String(b.id))) }
+        : {}),
     }))
     .sort((a, b) => byCodeUnit(a.id, b.id));
 
