@@ -32,6 +32,50 @@ export type SiteHead = {
   url: string;
 };
 
+export type SiteReadme = {
+  path: string;
+  sha: string;
+  size: number;
+  htmlUrl: string | null;
+  downloadUrl: string | null;
+  excerpt: string | null;
+};
+
+export type SiteBranch = {
+  name: string;
+  sha: string;
+  shortSha: string;
+  protected: boolean;
+  default: boolean;
+};
+
+export type SiteComment = {
+  id: number | string;
+  body: string;
+  author: string | null;
+  createdAt: string | null;
+  url: string | null;
+};
+
+export type SiteWorkflow = {
+  id: number | string;
+  name: string;
+  path: string;
+  state: string;
+};
+
+export type SiteCi = {
+  workflow: string | null;
+  runId: number | string;
+  status: string | null;
+  conclusion: string | null;
+  branch: string | null;
+  sha: string | null;
+  shortSha: string | null;
+  url: string | null;
+  updatedAt: string | null;
+};
+
 export type SiteProject = {
   /** Stable key: `owner/name` lowercased. */
   id: string;
@@ -63,6 +107,18 @@ export type SiteProject = {
   /** Every exported release, newest first. */
   releases: SiteRelease[];
   head: SiteHead | null;
+  /** Present only when the snapshot collected README state. */
+  readme?: SiteReadme | null;
+  /** Present only when the snapshot collected branches. */
+  branches?: SiteBranch[];
+  /** Present only when the snapshot collected commit comments. */
+  commitComments?: SiteComment[];
+  /** Present only when the snapshot collected issue/PR comments. */
+  issueComments?: SiteComment[];
+  /** Present only when the snapshot collected workflow definitions. */
+  workflows?: SiteWorkflow[];
+  /** Latest CI run on the default branch, when collected. */
+  ci?: SiteCi | null;
 };
 
 export type SiteRecord = {
@@ -117,6 +173,47 @@ function languagesOf(repo: RepoSnapshot): { name: string; bytes: number }[] {
     .sort((a, b) => b.bytes - a.bytes || byCodeUnit(a.name, b.name));
 }
 
+function siteBranches(repo: RepoSnapshot): SiteBranch[] {
+  return (repo.branches ?? [])
+    .map((branch) => ({
+      name: branch.name,
+      sha: branch.sha,
+      shortSha: branch.sha.slice(0, 12),
+      protected: branch.protected,
+      default: branch.default,
+    }))
+    .sort((a, b) => Number(b.default) - Number(a.default) || byCodeUnit(a.name, b.name));
+}
+
+function siteComments(
+  comments: readonly { id: number | string; body: string; author: string | null; createdAt: string | null; url: string | null }[],
+): SiteComment[] {
+  return comments
+    .map((comment) => ({
+      id: comment.id,
+      body: comment.body,
+      author: comment.author,
+      createdAt: comment.createdAt,
+      url: comment.url,
+    }))
+    .sort((a, b) => byCodeUnit(b.createdAt ?? "", a.createdAt ?? "") || byCodeUnit(String(a.id), String(b.id)));
+}
+
+function siteCi(repo: RepoSnapshot): SiteCi | null {
+  if (!repo.ci) return null;
+  return {
+    workflow: repo.ci.workflow,
+    runId: repo.ci.runId,
+    status: repo.ci.status,
+    conclusion: repo.ci.conclusion,
+    branch: repo.ci.branch,
+    sha: repo.ci.sha,
+    shortSha: repo.ci.sha === null ? null : repo.ci.sha.slice(0, 12),
+    url: repo.ci.url,
+    updatedAt: repo.ci.updatedAt,
+  };
+}
+
 export function siteProject(repo: RepoSnapshot): SiteProject {
   const { owner, name } = splitName(repo.fullName);
   const releases = repo.releases.map(siteRelease);
@@ -146,6 +243,37 @@ export function siteProject(repo: RepoSnapshot): SiteProject {
     release: releases[0] ?? null,
     releases,
     head: repo.head === null ? null : siteHead(repo.head),
+    ...(repo.readme !== undefined
+      ? {
+          readme:
+            repo.readme === null
+              ? null
+              : {
+                  path: repo.readme.path,
+                  sha: repo.readme.sha,
+                  size: repo.readme.size,
+                  htmlUrl: repo.readme.htmlUrl,
+                  downloadUrl: repo.readme.downloadUrl,
+                  excerpt: repo.readme.excerpt,
+                },
+        }
+      : {}),
+    ...(repo.branches ? { branches: siteBranches(repo) } : {}),
+    ...(repo.commitComments ? { commitComments: siteComments(repo.commitComments) } : {}),
+    ...(repo.issueComments ? { issueComments: siteComments(repo.issueComments) } : {}),
+    ...(repo.workflows
+      ? {
+          workflows: [...repo.workflows]
+            .map((workflow) => ({
+              id: workflow.id,
+              name: workflow.name,
+              path: workflow.path,
+              state: workflow.state,
+            }))
+            .sort((a, b) => byCodeUnit(String(a.id), String(b.id))),
+        }
+      : {}),
+    ...(repo.ci !== undefined ? { ci: siteCi(repo) } : {}),
   };
 }
 

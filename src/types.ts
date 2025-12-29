@@ -17,6 +17,63 @@ export type HeadSnapshot = {
   url: string;
 };
 
+/** README state: identity plus a bounded plain-text excerpt, never the full blob. */
+export type ReadmeSnapshot = {
+  path: string;
+  sha: string;
+  size: number;
+  /** Original encoding advertised by GitHub (usually "base64"). */
+  encoding: string | null;
+  htmlUrl: string | null;
+  downloadUrl: string | null;
+  /** First `collect.readmeExcerptChars` characters of the decoded text. */
+  excerpt: string | null;
+};
+
+export type BranchSnapshot = {
+  name: string;
+  sha: string;
+  protected: boolean;
+  /** True for the repository's default branch. */
+  default: boolean;
+};
+
+export type CommitCommentSnapshot = {
+  id: number | string;
+  body: string;
+  author: string | null;
+  createdAt: string | null;
+  url: string | null;
+  commitSha: string | null;
+};
+
+export type IssueCommentSnapshot = {
+  id: number | string;
+  body: string;
+  author: string | null;
+  createdAt: string | null;
+  url: string | null;
+  issueNumber: number | null;
+};
+
+export type WorkflowSnapshot = {
+  id: number | string;
+  name: string;
+  path: string;
+  state: string;
+};
+
+export type CiSnapshot = {
+  workflow: string | null;
+  runId: number | string;
+  status: string | null;
+  conclusion: string | null;
+  branch: string | null;
+  sha: string | null;
+  url: string | null;
+  updatedAt: string | null;
+};
+
 export type RepoSnapshot = {
   /** Canonical, case-insensitive id: `owner/name` lowercased. */
   id: string;
@@ -42,6 +99,18 @@ export type RepoSnapshot = {
   visibility: "public";
   releases: ReleaseSnapshot[];
   head: HeadSnapshot | null;
+  /** Present only when `collect.readme` is enabled. */
+  readme?: ReadmeSnapshot | null;
+  /** Present only when `collect.branches` is enabled. */
+  branches?: BranchSnapshot[];
+  /** Present only when `collect.commitComments` is enabled. */
+  commitComments?: CommitCommentSnapshot[];
+  /** Present only when `collect.issueComments` is enabled. */
+  issueComments?: IssueCommentSnapshot[];
+  /** Present only when `collect.workflows` is enabled. */
+  workflows?: WorkflowSnapshot[];
+  /** Latest CI run on the default branch, when `collect.workflows` is enabled. */
+  ci?: CiSnapshot | null;
 };
 
 export type SnapshotError = {
@@ -52,12 +121,28 @@ export type SnapshotError = {
   retained?: boolean;
 };
 
+export type SnapshotSourceCollect = {
+  readme: boolean;
+  branches: boolean;
+  extraBranches: string[];
+  branchLimit: number;
+  commitComments: boolean;
+  commitCommentLimit: number;
+  issueComments: boolean;
+  issueCommentLimit: number;
+  workflows: boolean;
+  workflowLimit: number;
+  ciRuns: number;
+};
+
 export type SnapshotSource = {
   kind: "github";
   api: string;
   repos: string[];
   releases: number;
   includeLatestCommit: boolean;
+  /** Present when at least one opt-in `collect` source was enabled. */
+  collect?: SnapshotSourceCollect;
   /** Present when owner discovery contributed to `repos`. */
   discovery?: {
     owners: string[];
@@ -88,15 +173,30 @@ export type SnapshotStats = {
   releases: number;
   languages: number;
   errors: number;
+  readmes: number;
+  branches: number;
+  commitComments: number;
+  issueComments: number;
+  workflows: number;
 };
 
 /** Everything a repo entity owns, excluding the entities modelled separately. */
 
 export function snapshotStats(payload: SnapshotPayload): SnapshotStats {
   let releases = 0;
+  let readmes = 0;
+  let branches = 0;
+  let commitComments = 0;
+  let issueComments = 0;
+  let workflows = 0;
   const languages = new Set<string>();
   for (const repo of payload.repos) {
     releases += repo.releases.length;
+    if (repo.readme) readmes += 1;
+    branches += repo.branches?.length ?? 0;
+    commitComments += repo.commitComments?.length ?? 0;
+    issueComments += repo.issueComments?.length ?? 0;
+    workflows += repo.workflows?.length ?? 0;
     for (const name of Object.keys(repo.languages)) languages.add(name);
   }
   return {
@@ -104,5 +204,10 @@ export function snapshotStats(payload: SnapshotPayload): SnapshotStats {
     releases,
     languages: languages.size,
     errors: payload.errors.length,
+    readmes,
+    branches,
+    commitComments,
+    issueComments,
+    workflows,
   };
 }

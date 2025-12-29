@@ -2,6 +2,7 @@ import { readTextIfExists, writeFileAtomic } from "./fs.ts";
 import { FileCache } from "./github/cache.ts";
 import { LoomError } from "./errors.ts";
 import { MANIFEST_SCHEMA, STORE_VERSION, SnapshotStore, type Manifest } from "./store.ts";
+import { snapshotStats } from "./types.ts";
 import { DeliveryLog } from "./webhook/delivery.ts";
 
 export type MigrationStep = {
@@ -54,12 +55,7 @@ export async function migrateStore(store: SnapshotStore): Promise<MigrationRepor
         snapshot: snapshot.id,
         createdAt:
           typeof raw["createdAt"] === "string" ? raw["createdAt"] : new Date().toISOString(),
-        stats: {
-          repos: snapshot.payload.repos.length,
-          releases: snapshot.payload.repos.reduce((sum, repo) => sum + repo.releases.length, 0),
-          languages: new Set(snapshot.payload.repos.flatMap((repo) => Object.keys(repo.languages))).size,
-          errors: snapshot.payload.errors.length,
-        },
+        stats: snapshotStats(snapshot.payload),
         source: snapshot.payload.source,
       };
       await writeFileAtomic(store.manifestPath, `${JSON.stringify(migrated, null, 2)}\n`);
