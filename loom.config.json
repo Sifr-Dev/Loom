@@ -20,6 +20,20 @@
     "includeArchived": false,
     "includeForks": false
   },
+  "collect": {
+    "readme": true,
+    "readmeExcerptChars": 600,
+    "branches": true,
+    "branchLimit": 10,
+    "extraBranches": [],
+    "commitComments": true,
+    "commitCommentLimit": 20,
+    "issueComments": true,
+    "issueCommentLimit": 20,
+    "workflows": true,
+    "workflowLimit": 10,
+    "ciRuns": 5
+  },
   "store": ".loom",
   "triggers": [
     {
