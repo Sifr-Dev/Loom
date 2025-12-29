@@ -50,6 +50,33 @@ export type DiscoveryConfig = {
   includeForks: boolean;
 };
 
+/**
+ * Opt-in enrichment sources. Each one is bounded, so a high-activity repository
+ * cannot make the snapshot (or the generated website module) grow without
+ * limit. The default is metadata + languages + releases + latest commit; these
+ * add README state, branch heads, comment history, and workflows/CI.
+ */
+export type CollectConfig = {
+  /** README metadata plus a bounded plain-text excerpt. */
+  readme: boolean;
+  readmeExcerptChars: number;
+  /** Branch heads for the default branch and `extraBranches`. */
+  branches: boolean;
+  branchLimit: number;
+  /** Branch names to track in addition to each repository's default branch. */
+  extraBranches: string[];
+  /** Commit comments, newest first. */
+  commitComments: boolean;
+  commitCommentLimit: number;
+  /** Repository-wide issue/PR comments, newest first. */
+  issueComments: boolean;
+  issueCommentLimit: number;
+  /** Workflow definitions and the latest CI run on the default branch. */
+  workflows: boolean;
+  workflowLimit: number;
+  ciRuns: number;
+};
+
 export type LoomConfig = {
   schema: typeof CONFIG_SCHEMA;
   /** Explicit public repositories, `owner/name`. May be empty with discovery. */
@@ -63,6 +90,8 @@ export type LoomConfig = {
   aliases: Record<string, string>;
   /** Automatic public-owner discovery. */
   discovery: DiscoveryConfig;
+  /** Opt-in enrichment sources; every one is bounded. */
+  collect: CollectConfig;
   store: string;
   githubBaseUrl: string;
   triggers: TriggerConfig[];
@@ -79,6 +108,20 @@ export const DEFAULT_CONFIG: LoomConfig = {
   includeLatestCommit: true,
   aliases: {},
   discovery: { owners: [], include: [], exclude: [], includeArchived: false, includeForks: false },
+  collect: {
+    readme: false,
+    readmeExcerptChars: 600,
+    branches: false,
+    branchLimit: 10,
+    extraBranches: [],
+    commitComments: false,
+    commitCommentLimit: 20,
+    issueComments: false,
+    issueCommentLimit: 20,
+    workflows: false,
+    workflowLimit: 10,
+    ciRuns: 5,
+  },
   store: ".loom",
   githubBaseUrl: "https://api.github.com",
   triggers: [],
@@ -246,6 +289,50 @@ function parseDiscovery(value: unknown): DiscoveryConfig {
   };
 }
 
+function parseCollect(value: unknown): CollectConfig {
+  const defaults = structuredClone(DEFAULT_CONFIG.collect);
+  if (value === undefined) return defaults;
+  const root = expectObject(value, "collect");
+  const bool = (name: keyof typeof defaults): boolean => {
+    const raw = root[name as string];
+    if (raw === undefined) return defaults[name] as boolean;
+    return expectBoolean(raw, `collect.${String(name)}`);
+  };
+  const int = (name: keyof typeof defaults, min: number, max: number): number => {
+    const raw = root[name as string];
+    if (raw === undefined) return defaults[name] as number;
+    return expectInt(raw, `collect.${String(name)}`, min, max);
+  };
+  const extraBranches: string[] = [];
+  if (root["extraBranches"] !== undefined) {
+    if (!Array.isArray(root["extraBranches"])) throw configError("collect.extraBranches must be an array");
+    const seen = new Set<string>();
+    for (const [index, entry] of root["extraBranches"].entries()) {
+      const branch = expectString(entry, `collect.extraBranches[${index}]`);
+      if (branch.startsWith("refs/") || branch.includes("..") || branch.includes(" ")) {
+        throw configError(`collect.extraBranches[${index}] must be a plain branch name`);
+      }
+      if (seen.has(branch)) continue;
+      seen.add(branch);
+      extraBranches.push(branch);
+    }
+  }
+  return {
+    readme: bool("readme"),
+    readmeExcerptChars: int("readmeExcerptChars", 0, 20_000),
+    branches: bool("branches"),
+    branchLimit: int("branchLimit", 1, 100),
+    extraBranches,
+    commitComments: bool("commitComments"),
+    commitCommentLimit: int("commitCommentLimit", 0, 100),
+    issueComments: bool("issueComments"),
+    issueCommentLimit: int("issueCommentLimit", 0, 100),
+    workflows: bool("workflows"),
+    workflowLimit: int("workflowLimit", 0, 100),
+    ciRuns: int("ciRuns", 1, 100),
+  };
+}
+
 /** Parse configuration, filling defaults and validating every field. */
 export function parseConfig(raw: unknown): LoomConfig {
   const root = expectObject(raw, "config");
@@ -319,6 +406,8 @@ export function parseConfig(raw: unknown): LoomConfig {
   }
 
   merged.discovery = parseDiscovery(root["discovery"]);
+
+  merged.collect = parseCollect(root["collect"]);
 
   merged.triggers = parseTriggers(root["triggers"]);
 
