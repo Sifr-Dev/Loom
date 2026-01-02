@@ -77,7 +77,7 @@ describe("product contract: a new public repository", () => {
     const recordB = buildSiteRecord(expanded.snapshot);
     expect(recordA).toEqual(recordB);
     expect(siteDigest(recordA)).toBe(siteDigest(recordB));
-       expect(recordA.projects.map((project) => project.id)).toEqual([
+    expect(recordA.projects.map((project) => project.id)).toEqual([
       "sifr-dev/loom",
       "sifr-dev/serpapi-tutorial",
       "sifr-dev/stele",
