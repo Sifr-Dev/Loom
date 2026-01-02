@@ -8,7 +8,7 @@ import { SnapshotStore } from "../src/store.ts";
 import { buildSnapshot } from "../src/snapshot.ts";
 import { SNAPSHOT_SCHEMA } from "../src/types.ts";
 import type { SnapshotPayload } from "../src/types.ts";
-import { FIXTURE_DIR, captureContext, tempDir } from "./helpers.ts";
+import { FIXTURE_DIR, FIXTURE_ROOT, captureContext, tempDir } from "./helpers.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -91,6 +91,75 @@ describe("export command", () => {
     const { run, text } = cli(dir);
     expect(await run(["export", "--out", "site.json"])).toBe(EXIT.failure);
     expect(text()).toContain("loom sync");
+  });
+
+  test("writes a typed website module and gates it with --check", async () => {
+    const dir = await workspace();
+    const { run } = cli(dir);
+    expect(await run(["sync", "--fixture", FIXTURE_DIR])).toBe(EXIT.ok);
+    expect(await run(["export", "--format", "ts", "--out", "projects.ts"])).toBe(EXIT.ok);
+    const module = await readFile(join(dir, "projects.ts"), "utf8");
+    expect(module).toContain("export const PROJECTS");
+    expect(module).toContain("export type ProjectId");
+    expect(await run(["export", "--format", "ts", "--out", "projects.ts", "--check"])).toBe(EXIT.ok);
+
+    await writeFile(join(dir, "projects.ts"), `${module}\n// hand edit\n`, "utf8");
+    expect(await run(["export", "--format", "ts", "--out", "projects.ts", "--check"])).toBe(EXIT.unchanged);
+
+    await writeFile(
+      join(dir, "curated.json"),
+      JSON.stringify({ "Sifr-Dev/Stele": { tagline: "Docs as code" } }),
+      "utf8",
+    );
+    expect(
+      await run(["export", "--format", "ts", "--curated", "curated.json", "--out", "projects.ts"]),
+    ).toBe(EXIT.ok);
+    expect(await readFile(join(dir, "projects.ts"), "utf8")).toContain('"tagline": "Docs as code"');
+  });
+});
+
+describe("discovery export end to end", () => {
+  test("a newly public repository is exported with no config or dossier edit", async () => {
+    const dir = tempDir("loom-operator-discovery-");
+    dirs.push(dir);
+    // No explicit `repos`: the owner listing is the only source. The newly
+    // public Obverse is selected by policy, not by an edit to this file.
+    await writeFile(
+      join(dir, "loom.config.json"),
+      JSON.stringify({
+        schema: "loom/config@1",
+        repos: [],
+        releases: 3,
+        discovery: { owners: ["Sifr-Dev"], exclude: ["Sifr-Dev/Negative"] },
+        store: ".loom",
+      }),
+      "utf8",
+    );
+    const { run } = cli(dir);
+    const fixture = join(FIXTURE_ROOT, "github-discovery-obverse");
+    expect(await run(["sync", "--fixture", fixture])).toBe(EXIT.ok);
+    expect(await run(["export", "--out", "site.json"])).toBe(EXIT.ok);
+    expect(await run(["export", "--out", "site.json", "--check"])).toBe(EXIT.ok);
+
+    const record = JSON.parse(await readFile(join(dir, "site.json"), "utf8")) as {
+      schema: string;
+      complete: boolean;
+      projects: Record<string, unknown>[];
+    };
+    expect(record.schema).toBe("loom/site@1");
+    expect(record.complete).toBe(true);
+    expect(record.projects.map((project) => project["id"])).toEqual(["sifr-dev/loom", "sifr-dev/obverse"]);
+
+    const obverse = record.projects.find((project) => project["id"] === "sifr-dev/obverse");
+    expect(obverse).toMatchObject({
+      owner: "Sifr-Dev",
+      name: "Obverse",
+      defaultBranch: "master",
+      release: { tag: "v0.1.0" },
+    });
+    for (const curated of ["tagline", "category", "maturity", "flagship", "narrative", "benchmarks"]) {
+      expect(obverse).not.toHaveProperty(curated);
+    }
   });
 });
 
