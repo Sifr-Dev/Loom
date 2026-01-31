@@ -58,6 +58,15 @@ jobs:
           bun src/cli.ts export --store .loom-demo --out site.json --check
           grep -q '"schema":"loom/site@1"' site.json
 
+      - name: Export the typed website module and prove it is current
+        run: |
+          bun src/cli.ts export --store .loom-demo --format ts --out projects.ts
+          bun src/cli.ts export --store .loom-demo --format ts --out projects.ts --check
+          grep -q "export const PROJECTS" projects.ts
+
+      - name: Package the SDK
+        run: bun pm pack
+
       - name: Diff the store against itself
         run: |
           set +e

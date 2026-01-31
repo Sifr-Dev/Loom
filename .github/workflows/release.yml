@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write # npm provenance and build attestation
 
 concurrency:
   group: release-${{ github.ref }}
@@ -19,7 +20,7 @@ concurrency:
 
 jobs:
   release:
-    name: Verify, package, and publish
+    name: Verify, package, attest, and publish
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +31,12 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.5"
+
+      - name: Set up Node (npm publish)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -47,8 +54,32 @@ jobs:
       - name: Full verification
         run: bun run verify
 
-      - name: Pack the CLI
+      - name: Pack the SDK and CLI
         run: bun pm pack
+
+      - name: Checksums
+        run: |
+          sha256sum dist/index.js dist/cli.js > SHA256SUMS
+          for tgz in *.tgz; do [ -e "$tgz" ] && sha256sum "$tgz" >> SHA256SUMS; done
+          cat SHA256SUMS
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v1
+        with:
+          subject-path: |
+            dist/index.js
+            dist/cli.js
+            *.tgz
+
+      - name: Publish to npm (provenance)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::warning::NPM_TOKEN is not configured; the packed artifact and checksums are attached to the GitHub release, but npm was not published."
+            exit 0
+          fi
+          npm publish --access public --provenance
 
       - name: Publish the GitHub release
         uses: softprops/action-gh-release@v2
@@ -56,6 +87,8 @@ jobs:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           generate_release_notes: true
           files: |
+            dist/index.js
             dist/cli.js
+            SHA256SUMS
             *.tgz
           fail_on_unmatched_files: true
