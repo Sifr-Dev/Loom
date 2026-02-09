@@ -4,14 +4,15 @@
 
 **English** | [العربية](README.ar.md)
 
-Public-repository synchronization engine. Loom reads public GitHub state into a
-deterministic, content-addressed snapshot, emits a stable site-consumer record,
-and triggers a rebuild only when that state actually changed.
+TypeScript framework for synchronising public GitHub repositories into
+deterministic, content-addressed snapshots. Loom emits a stable site-consumer
+record (JSON or a typed module) and triggers a rebuild only when that state
+actually changed. Use it as an SDK or through the CLI.
 
 [![CI](https://github.com/Sifr-Dev/Loom/actions/workflows/ci.yml/badge.svg)](https://github.com/Sifr-Dev/Loom/actions/workflows/ci.yml)
 [![Bun](https://img.shields.io/badge/Bun-1.4-black)](https://bun.sh)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.2.0-black)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.0-black)](CHANGELOG.md)
 
 A website that renders repository cards, releases, and last-commit lines has a
 choice: poll every N minutes and redeploy on a timer, or know exactly when the
@@ -112,6 +113,25 @@ bun src/cli.ts sync --json
 bun src/cli.ts sync --dispatch    # fire configured triggers if the snapshot changed
 ```
 
+## Use it as an SDK
+
+```ts
+import { Loom } from "@sifr-dev/loom";
+
+const loom = await Loom.open("loom.config.json", { token: process.env.GITHUB_TOKEN });
+loom.subscribe((event) => {
+  if (event.type === "sync") console.log(event.outcome.status, event.outcome.diff.summary);
+});
+const outcome = await loom.sync({ dispatch: true });
+const record = await loom.siteRecord();       // loom/site@1
+const module = await loom.siteModule();        // typed PROJECTS + enrich()
+await loom.close();
+```
+
+Plugins, lifecycle/shutdown, `verifyWebhook`, PAT scopes, polled-vs-webhook
+coverage, and a separate-repository example are in [docs/SDK.md](docs/SDK.md).
+`bun run examples/consumer.ts` is a runnable consumer.
+
 ## Commands
 
 | Command | What it does | Exit |
@@ -119,7 +139,7 @@ bun src/cli.ts sync --dispatch    # fire configured triggers if the snapshot cha
 | `loom sync` | Fetch, diff against HEAD, commit only on change, optionally dispatch triggers | 0, 1, 6 on partial, 8 on busy |
 | `loom watch` | Repeat `sync` on an interval using conditional requests | 0, 1, 6 |
 | `loom serve` | HTTP webhook receiver; verifies, queues, syncs, dispatches, drains on signal | 0 on clean shutdown |
-| `loom export` | Emit the deterministic `loom/site@1` record; `--check` gates a redeploy | 0, 7 stale |
+| `loom export` | Emit `loom/site@1` JSON or a typed module (`--format ts`); `--check` gates a redeploy | 0, 7 stale |
 | `loom diff` | Compare `--from` (default `HEAD`) with `--to` (default `remote`) | 0 changed, 7 unchanged |
 | `loom verify` | Re-hash every blob, re-check the manifest and order, scan for secrets | 0, 3 on failure |
 | `loom snapshot` | Read the source and print or write the snapshot without committing | 0 |
@@ -154,6 +174,13 @@ it names the environment variable that holds each one.
     "exclude": ["Sifr-Dev/Negative", "Sifr-Dev/Negative-Brand"],
     "includeArchived": false,
     "includeForks": false
+  },
+  "collect": {
+    "readme": true, "readmeExcerptChars": 600,
+    "branches": true, "branchLimit": 10, "extraBranches": [],
+    "commitComments": true, "commitCommentLimit": 20,
+    "issueComments": true, "issueCommentLimit": 20,
+    "workflows": true, "workflowLimit": 10, "ciRuns": 5
   },
   "store": ".loom",
   "triggers": [
@@ -194,6 +221,19 @@ required by Loom; the site overlays it by `project.id` and must render a generic
 card when no enrichment exists. See
 [docs/SITE_CONTRACT.md](docs/SITE_CONTRACT.md#required-data-versus-curated-enrichment).
 
+`collect` is opt-in and bounded: README state (with a truncated excerpt), branch
+heads (default plus `extraBranches`), commit comments, issue/PR comments,
+workflow definitions, and the latest CI run. Each list has its own limit, so a
+high-activity repository cannot make the snapshot or the website module grow
+without bound. With every flag false the snapshot keeps the minimal shape.
+
+Authentication: public reads work anonymously at 60 requests/hour. **Live sync
+should use a PAT** (or GitHub App token) in `GITHUB_TOKEN` (override with
+`--token-env`); Loom only ever reads it by name and never writes it to config,
+snapshots, or logs. Fine-grained read access to public repositories is enough;
+private/internal repositories are rejected by policy. See
+[docs/SDK.md](docs/SDK.md#authentication-and-pat-scopes).
+
 ## Store layout
 
 ```
@@ -223,14 +263,17 @@ manifest and is excluded from the digest on purpose.
 
 ```
 src/
+  index.ts                   public SDK entry point (typed exports)
+  sdk.ts                     Loom class: sync, plugins, events, webhook, lifecycle
   cli.ts, args.ts            command dispatch and strict flag parsing
-  config.ts                  schema validation, defaults, alias table
+  config.ts                  schema validation, defaults, alias table, collect policy
   canonical.ts, digest.ts    canonical JSON + sha256 content addresses
   concurrency.ts             ordered bounded fan-out with cancellation
   secrets.ts                 credential-pattern scanner, log redaction
   log.ts, metrics.ts         structured logs; Prometheus counters/gauges
   queue.ts                   serial, deduping, bounded webhook sync queue
   site.ts                    deterministic loom/site@1 consumer record
+  site-module.ts             typed PROJECTS/CURATED module + enrich()
   migrate.ts                 on-disk schema migration
   github/
     client.ts                conditional GETs, Link pagination, jittered retry, rate budget

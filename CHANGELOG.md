@@ -3,6 +3,35 @@
 All notable changes are recorded here. The version is the `package.json` and
 `loom --version` value; a release tag must match it.
 
+## [0.3.0] — 2025-01-06
+
+### Added
+
+- Public TypeScript SDK: `Loom` class (`open`, `attach`, `sync`, `snapshot`,
+  `diff`, `siteRecord`, `siteModule`, `discover`, `subscribe`, `use`,
+  `verifyWebhook`, `receiver`, `close`/`drain`), plus `createLoom` and
+  `createGitHubClient`. Exported from `src/index.ts` with generated `.d.ts`.
+- Plugin hooks (`onSnapshot`, `onDiff`, `onDeploy`, `onError`), lifecycle
+  events, and an abort/drain shutdown contract. The CLI `sync` command is now a
+  thin `Loom.attach(...).sync()` consumer.
+- Opt-in, bounded `collect` sources: README state with excerpt, branch heads
+  (default plus `extraBranches`), commit comments, issue/PR comments, workflow
+  definitions, and latest CI run. Each has its own limit.
+- Precise per-entity diffs for `readme`, `branch`, `commit-comment`,
+  `issue-comment`, `workflow`, and `ci`; alias rewrite covers every id kind.
+- `loom export --format ts` renders a deterministic typed projects module with
+  `PROJECTS`, `CURATED`, `ProjectId`, and `enrich()`; `--curated` merges a
+  site-owned enrichment file; `--check` gates the module too.
+- `docs/SDK.md`, `examples/consumer.ts`, PAT-scope and polled-vs-webhook
+  guidance, and SQL-free publish metadata (`exports`, `types`, provenance).
+- TypeScript declaration build (`tsconfig.build.json` → `dist/types`).
+
+### Changed
+
+- Package version and description now reflect the framework/SDK role.
+- `SnapshotStats` counts readmes, branches, comments, and workflows.
+- Publishing runs `npm publish --provenance` with `access: public`.
+
 ## [0.2.0] — 2025-01-06
 
 ### Added
