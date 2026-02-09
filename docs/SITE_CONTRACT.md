@@ -58,6 +58,14 @@ type SiteProject = {
   release: SiteRelease | null;   // newest non-draft release
   releases: SiteRelease[];       // newest first, non-draft only
   head: SiteHead | null;         // latest commit on defaultBranch
+
+  // Optional, present only when the snapshot enabled the matching collect flag:
+  readme?: SiteReadme | null;    // path, sha, size, htmlUrl, bounded excerpt
+  branches?: SiteBranch[];       // default branch first, then by name
+  commitComments?: SiteComment[];// newest first, bounded
+  issueComments?: SiteComment[]; // newest first, bounded
+  workflows?: SiteWorkflow[];    // id, name, path, state
+  ci?: SiteCi | null;            // latest run on the default branch
 };
 
 type SiteRelease = {
@@ -76,6 +84,16 @@ type SiteHead = {
   committedAt: string | null;
   url: string;
 };
+
+type SiteReadme = { path: string; sha: string; size: number;
+  htmlUrl: string | null; downloadUrl: string | null; excerpt: string | null };
+type SiteBranch = { name: string; sha: string; shortSha: string; protected: boolean; default: boolean };
+type SiteComment = { id: number | string; body: string; author: string | null;
+  createdAt: string | null; url: string | null };
+type SiteWorkflow = { id: number | string; name: string; path: string; state: string };
+type SiteCi = { workflow: string | null; runId: number | string; status: string | null;
+  conclusion: string | null; branch: string | null; sha: string | null;
+  shortSha: string | null; url: string | null; updatedAt: string | null };
 
 type SnapshotError = {
   repo: string;                  // lowercased owner/name
@@ -184,6 +202,36 @@ if (!record.complete) throw new Error("refusing to deploy an incomplete record")
 const projects = record.projects.filter((project) => !project.archived);
 ```
 
+## Typed website module
+
+For a TypeScript site, export the same data as a typed module instead of JSON:
+
+```bash
+loom export --format ts --out src/generated/projects.ts
+loom export --format ts --out src/generated/projects.ts --check   # exit 7 when stale
+```
+
+The module is deterministic and self-describing:
+
+```ts
+export const SNAPSHOT = "sha256:…";
+export const COMPLETE = true;
+export type ProjectId = "sifr-dev/loom" | "sifr-dev/stele";
+export const PROJECTS: readonly SiteProject[] = [ … ];       // generic, sorted by id
+export const CURATED: Partial<Record<ProjectId, CuratedProject>> = { … };
+export function enrich(curated = CURATED): EnrichedProject[];
+```
+
+`PROJECTS` carries only generic discovered data. `CURATED` is optional
+enrichment keyed by the canonical lowercase project id; pass
+`--curated curated.json` to bake a site-owned enrichment file into the module.
+A newly discovered repository appears in `PROJECTS` on the next export with no
+site source edit — the site overlays enrichment by id and falls back to a
+generic card.
+
+`loom export --check` returns exit `7` when either the JSON record or the typed
+module differs from disk, so CI can gate the redeploy on the generated artifact.
+
 ## Versioning policy
 
 - Additive optional fields are allowed within `@1`.
@@ -199,9 +247,11 @@ const projects = record.projects.filter((project) => !project.archived);
 1. `loom sync --json` (paginated owner discovery + conditional GitHub requests;
    unchanged polls are 304s)
 2. fail the job on any non-zero exit; never deploy a partial snapshot
-3. `loom export --out site.json`
-4. commit the record to `loom-data` only if its bytes changed
-5. dispatch the site repository **once** when `status == "created"`
+3. `loom export --out site.json` and `loom export --format ts --out projects.ts`
+4. commit the record and the typed module to `loom-data` only if their bytes
+   changed
+5. dispatch the site repository **once** when `status == "created"`, with
+   `client_payload.site_record` and `client_payload.site_module` URLs
 
 The workflow restores `.loom` through the Actions cache, so scheduled runs keep
 their ETags and an unchanged poll remains conditional instead of cold.
