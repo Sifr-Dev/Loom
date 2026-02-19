@@ -11,10 +11,10 @@ $ bun run typecheck
 tsc --noEmit                                  # clean, strict + noUncheckedIndexedAccess
 
 $ bun test
-198 pass, 0 fail, 903 expect() calls across 18 files
+212 pass, 0 fail, 994 expect() calls across 21 files
 
 $ bun run build
-Bundled 41 modules; dist/cli.js ~86 KB
+Bundled 31 modules into dist/index.js (155.6 KB) and 44 into dist/cli.js (109.4 KB); 28 declaration files
 
 $ bun run demo:determinism
 loom determinism: ok — sha256:27ad6635... (2 repos, 4 releases)
@@ -147,11 +147,31 @@ own hardcoded 38-repository config and did not consume the 40-project
 tracked with worker2 in `Sifr-Dev/Negative#1`. This is a remaining integration
 limitation, not a claim that the site already renders the new repositories.
 
+## SDK and packaging (2025-01-06)
+
+```console
+$ bun run build
+tsc -p tsconfig.build.json && bun scripts/rewrite-declarations.ts
+rewrote declarations: 28 file(s)
+Bundled 31 modules → dist/index.js (155.60 KB)
+Bundled 44 modules → dist/cli.js (109.42 KB)
+
+$ bun src/cli.ts export --store .loom-ci --format ts --out projects.ts
+loom export: wrote projects.ts from sha256:27ad6635… (sha256:86371f4d…)
+$ bun src/cli.ts export --store .loom-ci --format ts --out projects.ts --check
+loom export: up-to-date projects.ts
+```
+
+The typed module is byte-stable and `--check` exits `7` when it is stale, the
+same gate as the JSON record. `package.json` exposes `dist/index.js` plus
+`dist/types`; the release workflow emits `SHA256SUMS`, attests build provenance,
+and publishes with `--provenance` only when `NPM_TOKEN` is configured.
+
 ## Baseline versus now
 
 | Property | Before (v0.1.0) | After (v0.2.0) |
 | --- | --- | --- |
-| Tests | 122 in 8 files | 198 in 18 files |
+| Tests | 122 in 8 files | 212 in 21 files |
 | Repository source | explicit only | explicit + paginated public-owner discovery |
 | New public repo | manual config edit | automatic snapshot + generic site record |
 | Repository fan-out | sequential | bounded (default 4), ordered |
@@ -163,6 +183,9 @@ limitation, not a claim that the site already renders the new repositories.
 | Webhook concurrency | unbounded per delivery | serial queue, dedupe, 503 backpressure |
 | Poll reconciliation | none | optional `serve.pollIntervalSeconds` |
 | Site data | none | deterministic `loom/site@1` + `--check` |
+| SDK | none (CLI only) | `Loom` class, typed exports, plugins, lifecycle |
+| Website data | JSON only | JSON + typed `PROJECTS`/`enrich()` module |
+| Enrichment | metadata/releases/head | + README, branches, comments, workflows, CI (bounded) |
 | Store recovery | corrupt cache/log could throw | quarantine + recover, lock, temp cleanup |
 | Partial failure | could look like deletion | retain previous copy or fail closed (exit 6) |
 | Schema handling | no migration path | `loom migrate`, `schema_unsupported` |
