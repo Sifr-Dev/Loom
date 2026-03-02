@@ -1,9 +1,7 @@
 node_modules/
 dist/
 .loom/
-.loom-demo/
-.loom-verify/
-.loom-bench/
+.loom-*/
 site.json
 *.tgz
 *.tsbuildinfo
