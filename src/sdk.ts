@@ -167,14 +167,11 @@ export class Loom {
     return value && value.length > 0 ? value : null;
   }
 
-  #signal(extra?: AbortSignal): AbortSignal | undefined {
+  #signal(extra?: AbortSignal): AbortSignal {
     if (!extra) return this.#controller.signal;
-    if (this.#closed) return AbortSignal.abort();
-    const combined = new AbortController();
-    const abort = (): void => combined.abort();
-    this.#controller.signal.addEventListener("abort", abort, { once: true });
-    extra.addEventListener("abort", abort, { once: true });
-    return combined.signal;
+    // `AbortSignal.any` composes without adding a listener per sync, so a
+    // long-lived server instance cannot accumulate listeners on the root signal.
+    return AbortSignal.any([this.#controller.signal, extra]);
   }
 
   #guard(): void {
@@ -221,7 +218,7 @@ export class Loom {
       client,
       config: this.config.discovery,
       ...(this.#options.logger ? { logger: this.#options.logger } : {}),
-      signal: this.#signal(options.signal) ?? new AbortController().signal,
+      signal: this.#signal(options.signal),
     });
   }
 
