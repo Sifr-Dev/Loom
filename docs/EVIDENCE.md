@@ -11,7 +11,7 @@ $ bun run typecheck
 tsc --noEmit                                  # clean, strict + noUncheckedIndexedAccess
 
 $ bun test
-212 pass, 0 fail, 994 expect() calls across 21 files
+214 pass, 0 fail, 1059 expect() calls across 22 files
 
 $ bun run build
 Bundled 31 modules into dist/index.js (155.6 KB) and 44 into dist/cli.js (109.4 KB); 28 declaration files
@@ -219,7 +219,7 @@ with `--provenance` and an attested checksum once the token exists.
 
 | Property | Before (v0.1.0) | After (v0.2.0) |
 | --- | --- | --- |
-| Tests | 122 in 8 files | 212 in 21 files |
+| Tests | 122 in 8 files | 214 in 22 files |
 | Repository source | explicit only | explicit + paginated public-owner discovery |
 | New public repo | manual config edit | automatic snapshot + generic site record |
 | Repository fan-out | sequential | bounded (default 4), ordered |
