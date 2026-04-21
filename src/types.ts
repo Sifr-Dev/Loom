@@ -143,6 +143,10 @@ export type SnapshotSource = {
   includeLatestCommit: boolean;
   /** Present when at least one opt-in `collect` source was enabled. */
   collect?: SnapshotSourceCollect;
+  /** Old owner login -> current login used to canonicalise this snapshot. */
+  ownerAliases?: { from: string; to: string }[];
+  /** Authenticated login when `discovery.owners` contained `me`. */
+  identity?: string | null;
   /** Present when owner discovery contributed to `repos`. */
   discovery?: {
     owners: string[];

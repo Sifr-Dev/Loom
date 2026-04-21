@@ -1,5 +1,5 @@
 import type { LoomConfig } from "./config.ts";
-import { repoKey } from "./config.ts";
+import { canonicalRepoDisplay, canonicalRepoKey } from "./config.ts";
 import { diffSnapshots, type DiffResult } from "./diff.ts";
 import { LoomError } from "./errors.ts";
 import { collectSnapshot } from "./github/collect.ts";
@@ -14,6 +14,13 @@ import type { Snapshot, SnapshotError, SnapshotPayload, SnapshotSource, Snapshot
 import { snapshotStats } from "./types.ts";
 
 export type Logger = (message: string, detail?: Record<string, unknown>) => void;
+
+/** Owner aliases recorded in a snapshot source, as a lookup table. */
+export function ownerAliasesOf(snapshot: Snapshot): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const entry of snapshot.payload.source.ownerAliases ?? []) out[entry.from] = entry.to;
+  return out;
+}
 
 export type SourceOptions = {
   config: LoomConfig;
@@ -95,14 +102,19 @@ export async function computeSnapshot(options: SourceOptions): Promise<ComputedS
 
   let discovered: string[] = [];
   let discoverySource: SnapshotSource["discovery"] | undefined;
+  let identity: string | null = null;
+  const ownerAliases: Record<string, string> = { ...options.config.ownerAliases };
   if (discovery.owners.length > 0) {
     const result = await discoverRepositories({
       client,
       config: discovery,
+      ownerAliases,
       ...(options.signal ? { signal: options.signal } : {}),
       ...(options.logger ? { logger: options.logger } : {}),
     });
     discovered = result.repos;
+    identity = result.identity;
+    for (const alias of result.ownerAliases) ownerAliases[alias.from] = alias.to;
     discoverySource = {
       owners: result.owners,
       include: [...discovery.include].sort(),
@@ -115,11 +127,12 @@ export async function computeSnapshot(options: SourceOptions): Promise<ComputedS
 
   const seen = new Set<string>();
   const requests: string[] = [];
-  for (const repo of [...explicit, ...discovered]) {
-    const key = repoKey(repo);
+  const explicitCanonical = explicit.map((repo) => canonicalRepoDisplay(repo, ownerAliases));
+  for (const repo of [...explicitCanonical, ...discovered]) {
+    const key = canonicalRepoKey(repo, ownerAliases);
     if (seen.has(key)) continue;
     seen.add(key);
-    requests.push(repo);
+    requests.push(canonicalRepoDisplay(repo, ownerAliases));
   }
   if (requests.length === 0) {
     throw new LoomError("config_invalid", "discovery selected no repositories; refusing an empty snapshot");
@@ -131,6 +144,8 @@ export async function computeSnapshot(options: SourceOptions): Promise<ComputedS
     releases: options.config.releases,
     includeLatestCommit: options.config.includeLatestCommit,
     collect: options.config.collect,
+    ownerAliases,
+    ...(identity ? { identity } : {}),
     ...(options.tolerateErrors ? { tolerateErrors: true } : {}),
     ...(options.previous ? { previous: options.previous } : {}),
     ...(options.concurrency ? { concurrency: options.concurrency } : {}),
@@ -223,7 +238,10 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
 
     const previous = await store.head();
     const computed = await computeSnapshot({ ...options, cache, previous: previous?.payload ?? null });
-    const diff = diffSnapshots(previous, computed.snapshot, { aliases: options.config.aliases });
+    const diff = diffSnapshots(previous, computed.snapshot, {
+      aliases: options.config.aliases,
+      ownerAliases: ownerAliasesOf(computed.snapshot),
+    });
 
     let status: SyncOutcome["status"] = "unchanged";
     let manifest: Manifest | null = await store.readManifest();

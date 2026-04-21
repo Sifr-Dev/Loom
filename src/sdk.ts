@@ -19,7 +19,7 @@ import {
   type CollectConfig,
   type LoomConfig,
 } from "./config.ts";
-import { runSync, computeSnapshot, loadFixture, type SyncOutcome } from "./pipeline.ts";
+import { runSync, computeSnapshot, loadFixture, ownerAliasesOf, type SyncOutcome } from "./pipeline.ts";
 import { SnapshotStore } from "./store.ts";
 import { diffSnapshots, type DiffResult } from "./diff.ts";
 import { buildSiteRecord, siteDigest, type SiteRecord } from "./site.ts";
@@ -323,7 +323,10 @@ export class Loom {
   async siteRecord(snapshot?: Snapshot): Promise<SiteRecord> {
     const source = snapshot ?? (await this.store.head());
     if (source === null) throw new LoomError("snapshot_missing", "store has no snapshot; run sync first");
-    return buildSiteRecord(source, { aliases: this.config.aliases });
+    return buildSiteRecord(source, {
+      aliases: this.config.aliases,
+      ownerAliases: { ...this.config.ownerAliases, ...ownerAliasesOf(source) },
+    });
   }
 
   /** Render the typed website module from a record. */

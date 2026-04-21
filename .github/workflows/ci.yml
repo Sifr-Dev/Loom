@@ -60,9 +60,10 @@ jobs:
 
       - name: Export the typed website module and prove it is current
         run: |
-          bun src/cli.ts export --store .loom-demo --format ts --out projects.ts
-          bun src/cli.ts export --store .loom-demo --format ts --out projects.ts --check
+          bun src/cli.ts export --store .loom-demo --format ts --package none --out projects.ts
+          bun src/cli.ts export --store .loom-demo --format ts --package none --out projects.ts --check
           grep -q "export const PROJECTS" projects.ts
+          ! grep -q '@sifr-dev/loom' projects.ts
 
       - name: Package the SDK
         run: bun pm pack

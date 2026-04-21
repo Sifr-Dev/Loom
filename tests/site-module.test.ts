@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
+import { join } from "node:path";
 
 import { parseConfig } from "../src/config.ts";
 import { runSync } from "../src/pipeline.ts";
@@ -62,5 +64,38 @@ describe("typed website module", () => {
     const site = await record();
     const module = renderSiteModule(site, { packageName: "./loom" });
     expect(module).toContain('import type { SiteProject } from "./loom";');
+  });
+
+  test("packageName none emits local types with no SDK import", async () => {
+    const site = await record();
+    const module = renderSiteModule(site, { packageName: "none" });
+    expect(module).not.toContain("@sifr-dev/loom");
+    expect(module).not.toContain("import type");
+    expect(module).toContain("export type SiteProject = {");
+    expect(module).toContain("export type SiteRecord = {");
+    expect(module).toContain('schema: "loom/site@1";');
+    expect(module).toContain("--package none");
+  });
+
+  test("the self-contained module typechecks in a clean project without the SDK", async () => {
+    const site = await record();
+    const dir = tempDir("loom-module-standalone-");
+    cleanups.push(async () => {
+      await rm(dir, { recursive: true, force: true });
+    });
+    writeFileSync(join(dir, "projects.ts"), renderSiteModule(site, { packageName: "none" }));
+    writeFileSync(
+      join(dir, "use.ts"),
+      [
+        'import { PROJECTS, enrich, SNAPSHOT, type SiteProject, type SiteRecord } from "./projects";',
+        "const first: SiteProject | undefined = PROJECTS[0];",
+        'const record: SiteRecord = { schema: "loom/site@1", snapshot: SNAPSHOT, complete: true, projects: [...PROJECTS], aliases: [], ownerAliases: [], errors: [] };',
+        "export const count: number = enrich().length + (first ? 1 : 0) + record.projects.length;",
+        "",
+      ].join("\n"),
+    );
+    const tsc = join(import.meta.dir, "..", "node_modules", ".bin", "tsc");
+    const result = Bun.spawnSync([tsc, "--noEmit", "--strict", "--target", "ESNext", "--module", "Preserve", "--moduleResolution", "bundler", "--skipLibCheck", "use.ts"], { cwd: dir });
+    expect(result.exitCode, new TextDecoder().decode(result.stderr)).toBe(0);
   });
 });

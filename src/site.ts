@@ -10,6 +10,7 @@
  */
 import { digestOf } from "./digest.ts";
 import { resolveRepoAlias } from "./diff.ts";
+import { canonicalRepoKey, resolveOwnerAlias } from "./config.ts";
 import { byCodeUnit } from "./snapshot.ts";
 import type { HeadSnapshot, ReleaseSnapshot, RepoSnapshot, Snapshot, SnapshotError } from "./types.ts";
 
@@ -131,6 +132,8 @@ export type SiteRecord = {
   projects: SiteProject[];
   /** Old repository id -> current id, resolved through alias chains. */
   aliases: { from: string; to: string }[];
+  /** Old owner login -> current login, applied before repository aliases. */
+  ownerAliases: { from: string; to: string }[];
   /** Errors are metadata, never rendered as projects. */
   errors: SnapshotError[];
 };
@@ -138,6 +141,8 @@ export type SiteRecord = {
 export type SiteRecordOptions = {
   /** Config alias table, so a renamed project keeps a stable consumer mapping. */
   aliases?: Record<string, string>;
+  /** Owner alias table, so an account rename canonicalises every project. */
+  ownerAliases?: Record<string, string>;
 };
 
 function splitName(fullName: string): { owner: string; name: string } {
@@ -146,24 +151,34 @@ function splitName(fullName: string): { owner: string; name: string } {
   return { owner: fullName.slice(0, slash), name: fullName.slice(slash + 1) };
 }
 
-function siteRelease(release: ReleaseSnapshot): SiteRelease {
+function rewriteOwnerInUrl(url: string | null, ownerAliases: Record<string, string>): string | null {
+  if (url === null) return null;
+  let out = url;
+  for (const [from, to] of Object.entries(ownerAliases)) {
+    const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(`/${escaped}/`, "gi"), `/${to}/`);
+  }
+  return out;
+}
+
+function siteRelease(release: ReleaseSnapshot, ownerAliases: Record<string, string>): SiteRelease {
   return {
     tag: release.tag,
     name: release.name,
     publishedAt: release.publishedAt,
     prerelease: release.prerelease,
-    url: release.url,
+    url: rewriteOwnerInUrl(release.url, ownerAliases),
   };
 }
 
-function siteHead(head: HeadSnapshot): SiteHead {
+function siteHead(head: HeadSnapshot, ownerAliases: Record<string, string>): SiteHead {
   return {
     sha: head.sha,
     shortSha: head.sha.slice(0, 12),
     message: head.message,
     author: head.author,
     committedAt: head.committedAt,
-    url: head.url,
+    url: rewriteOwnerInUrl(head.url, ownerAliases) ?? "",
   };
 }
 
@@ -214,15 +229,19 @@ function siteCi(repo: RepoSnapshot): SiteCi | null {
   };
 }
 
-export function siteProject(repo: RepoSnapshot): SiteProject {
-  const { owner, name } = splitName(repo.fullName);
-  const releases = repo.releases.map(siteRelease);
+export function siteProject(repo: RepoSnapshot, ownerAliases: Record<string, string> = {}): SiteProject {
+  const split = splitName(repo.fullName);
+  const owner = resolveOwnerAlias(split.owner, ownerAliases);
+  const fullName = owner === split.owner ? repo.fullName : `${owner}/${split.name}`;
+  const htmlUrl =
+    rewriteOwnerInUrl(repo.htmlUrl, ownerAliases) ?? `https://github.com/${fullName}`;
+  const releases = repo.releases.map((release) => siteRelease(release, ownerAliases));
   return {
-    id: repo.id.toLowerCase(),
-    slug: name.toLowerCase(),
+    id: `${owner}/${split.name}`.toLowerCase(),
+    slug: split.name.toLowerCase(),
     owner,
-    name,
-    fullName: repo.fullName,
+    name: split.name,
+    fullName,
     description: repo.description,
     homepage: repo.homepage,
     topics: [...repo.topics],
@@ -236,13 +255,13 @@ export function siteProject(repo: RepoSnapshot): SiteProject {
     archived: repo.archived,
     fork: repo.fork,
     defaultBranch: repo.defaultBranch,
-    htmlUrl: repo.htmlUrl,
+    htmlUrl,
     createdAt: repo.createdAt,
     updatedAt: repo.updatedAt,
     pushedAt: repo.pushedAt,
     release: releases[0] ?? null,
     releases,
-    head: repo.head === null ? null : siteHead(repo.head),
+    head: repo.head === null ? null : siteHead(repo.head, ownerAliases),
     ...(repo.readme !== undefined
       ? {
           readme:
@@ -279,12 +298,26 @@ export function siteProject(repo: RepoSnapshot): SiteProject {
 
 /** Build the site record. No timestamps of its own: same snapshot, same bytes. */
 export function buildSiteRecord(snapshot: Snapshot, options: SiteRecordOptions = {}): SiteRecord {
-  const projects = snapshot.payload.repos.map(siteProject).sort((a, b) => byCodeUnit(a.id, b.id));
+  const ownerAliases = options.ownerAliases ?? {};
+  const repoAliases = options.aliases ?? {};
+  const projects = snapshot.payload.repos
+    .map((repo) => siteProject(repo, ownerAliases))
+    .sort((a, b) => byCodeUnit(a.id, b.id));
   const errors = [...snapshot.payload.errors].sort(
     (a, b) => byCodeUnit(a.repo, b.repo) || byCodeUnit(a.code, b.code),
   );
-  const aliases = Object.keys(options.aliases ?? {})
-    .map((from) => ({ from: from.toLowerCase(), to: resolveRepoAlias(from, options.aliases ?? {}) }))
+  const ownerAliasList = Object.keys(ownerAliases)
+    .map((from) => ({
+      from: from.toLowerCase(),
+      to: resolveOwnerAlias(from, ownerAliases).toLowerCase(),
+    }))
+    .filter((entry) => entry.from !== entry.to)
+    .sort((a, b) => byCodeUnit(a.from, b.from));
+  const aliases = Object.keys(repoAliases)
+    .map((from) => ({
+      from: canonicalRepoKey(from, ownerAliases),
+      to: resolveRepoAlias(from, repoAliases, ownerAliases),
+    }))
     .filter((entry) => entry.from !== entry.to)
     .sort((a, b) => byCodeUnit(a.from, b.from));
   return {
@@ -293,6 +326,7 @@ export function buildSiteRecord(snapshot: Snapshot, options: SiteRecordOptions =
     complete: errors.every((error) => error.retained === true),
     projects,
     aliases,
+    ownerAliases: ownerAliasList,
     errors,
   };
 }

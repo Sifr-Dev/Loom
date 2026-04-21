@@ -1,4 +1,5 @@
 import { canonicalize } from "./canonical.ts";
+import { canonicalRepoKey, resolveOwnerAlias } from "./config.ts";
 import { entitiesFromSnapshot, repoOfEntityId, type Entity, type EntityKind } from "./entities.ts";
 import { byCodeUnit } from "./snapshot.ts";
 import type { Snapshot } from "./types.ts";
@@ -41,20 +42,30 @@ export type DiffResult = {
 export type DiffOptions = {
   /** Old repository id -> new repository id. Keys are compared case-insensitively. */
   aliases?: Record<string, string>;
+  /** Old owner login -> current owner login, applied before `aliases`. */
+  ownerAliases?: Record<string, string>;
 };
 
-function normalizeAliases(aliases: Record<string, string>): Map<string, string> {
+function normalizeAliases(aliases: Record<string, string>, ownerAliases: Record<string, string>): Map<string, string> {
   const map = new Map<string, string>();
   for (const [from, to] of Object.entries(aliases)) {
-    map.set(from.toLowerCase(), to.toLowerCase());
+    map.set(canonicalRepoKey(from, ownerAliases), canonicalRepoKey(to, ownerAliases));
   }
   return map;
 }
 
-/** Follow an alias chain, stopping on cycles. */
-export function resolveRepoAlias(repo: string, aliases: Record<string, string>): string {
-  const map = normalizeAliases(aliases);
-  let current = repo.toLowerCase();
+/**
+ * Follow an alias chain, stopping on cycles. Owner aliases are applied first,
+ * so a repository under a renamed account reaches its canonical owner before
+ * any repository-level alias is consulted.
+ */
+export function resolveRepoAlias(
+  repo: string,
+  aliases: Record<string, string>,
+  ownerAliases: Record<string, string> = {},
+): string {
+  const map = normalizeAliases(aliases, ownerAliases);
+  let current = canonicalRepoKey(repo, ownerAliases);
   const seen = new Set<string>([current]);
   for (let depth = 0; depth < 8; depth += 1) {
     const next = map.get(current);
@@ -70,10 +81,14 @@ export function resolveRepoAlias(repo: string, aliases: Record<string, string>):
  * its repository part is renamed, so `release:old@v1` becomes `release:new@v1`.
  * Every id kind that carries an `@` discriminator is rewritten the same way.
  */
-export function rewriteEntityId(id: string, aliases: Record<string, string>): string {
+export function rewriteEntityId(
+  id: string,
+  aliases: Record<string, string>,
+  ownerAliases: Record<string, string> = {},
+): string {
   const repo = repoOfEntityId(id);
   if (repo === null) return id;
-  const resolved = resolveRepoAlias(repo, aliases);
+  const resolved = resolveRepoAlias(repo, aliases, ownerAliases);
   if (resolved === repo) return id;
   const colon = id.indexOf(":");
   const rest = id.slice(colon + 1);
@@ -119,6 +134,7 @@ function compareEvents(a: DiffEvent, b: DiffEvent): number {
 /** Diff two snapshots into added / updated / removed events with stable ids. */
 export function diffSnapshots(from: Snapshot | null, to: Snapshot, options: DiffOptions = {}): DiffResult {
   const aliases = options.aliases ?? {};
+  const ownerAliases = options.ownerAliases ?? {};
   const before = from === null ? new Map<string, Entity>() : entitiesFromSnapshot(from.payload);
   const after = entitiesFromSnapshot(to.payload);
 
@@ -132,7 +148,7 @@ export function diffSnapshots(from: Snapshot | null, to: Snapshot, options: Diff
   // Pair additions with removals whose id survives the alias table.
   const pairedNewIds = new Set<string>();
   for (const oldId of removedIds) {
-    const rewritten = rewriteEntityId(oldId, aliases);
+    const rewritten = rewriteEntityId(oldId, aliases, ownerAliases);
     if (rewritten === oldId || !after.has(rewritten) || before.has(rewritten)) continue;
     if (pairedNewIds.has(rewritten)) continue;
     const previous = before.get(oldId) as Entity;

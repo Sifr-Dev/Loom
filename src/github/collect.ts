@@ -15,6 +15,7 @@ import type {
   WorkflowSnapshot,
 } from "../types.ts";
 import type { CollectConfig } from "../config.ts";
+import { canonicalRepoDisplay, repoKey, splitRepoName } from "../config.ts";
 import { LoomError, describeError } from "../errors.ts";
 import { SNAPSHOT_SCHEMA } from "../types.ts";
 import { CancelledError, mapLimitSettled } from "../concurrency.ts";
@@ -27,6 +28,10 @@ export type CollectOptions = {
   includeLatestCommit?: boolean;
   /** Opt-in enrichment sources; every list is bounded by its limit. */
   collect?: CollectConfig;
+  /** Old owner login -> current login, applied before any request. */
+  ownerAliases?: Record<string, string>;
+  /** Authenticated login when `discovery.owners` contained `me`. */
+  identity?: string | null;
   /** Keep going when a repository fails, recording the failure in `errors`. */
   tolerateErrors?: boolean;
   /** Previous payload, used to retain a good copy when a fetch fails. */
@@ -219,28 +224,33 @@ function parseCi(value: unknown): CiSnapshot | null {
 
 async function collectRepo(options: CollectOptions, requested: string): Promise<RepoSnapshot> {
   const { client } = options;
-  const metaResponse = await client.get<unknown>(`/repos/${requested}`);
+  const ownerAliases = options.ownerAliases ?? {};
+  // Canonicalise the owner before the request so an old login never reaches a
+  // 404/redirect in the first place, and the canonical login is what we store.
+  const target = canonicalRepoDisplay(requested, ownerAliases);
+  const metaResponse = await client.get<unknown>(`/repos/${target}`);
   if (metaResponse.body === null) {
-    throw new LoomError("github_error", `no repository metadata for ${requested}`, { repo: requested });
+    throw new LoomError("github_error", `no repository metadata for ${target}`, { repo: target });
   }
   const meta = record(metaResponse.body);
   if (!meta) {
-    throw new LoomError("github_error", `repository metadata for ${requested} is not an object`, {
-      repo: requested,
+    throw new LoomError("github_error", `repository metadata for ${target} is not an object`, {
+      repo: target,
     });
   }
-  const identity = assertPublicRepo(requested, meta);
+  const identity = assertPublicRepo(target, meta);
+  const fullName = canonicalRepoDisplay(identity.fullName, ownerAliases);
   // The default branch is authoritative. A repository that uses `master` must
   // not silently miss head updates just because the config lists `main`.
   const defaultBranch = text(meta["default_branch"], "main") ?? "main";
 
-  const languagesResponse = await client.get<unknown>(`/repos/${requested}/languages`);
+  const languagesResponse = await client.get<unknown>(`/repos/${fullName}/languages`);
   const languages = languageMap(languagesResponse.body);
 
   const releases: ReleaseSnapshot[] = [];
   const wanted = Math.max(0, Math.min(100, options.releases ?? 0));
   if (wanted > 0) {
-    const response = await client.getAll<unknown>(`/repos/${requested}/releases?per_page=${wanted}`);
+    const response = await client.getAll<unknown>(`/repos/${fullName}/releases?per_page=${wanted}`);
     for (const entry of response.items) {
       const release = parseRelease(entry);
       if (release && !release.draft) releases.push(release);
@@ -257,7 +267,7 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
   let head: HeadSnapshot | null = null;
   if (options.includeLatestCommit !== false) {
     const response = await client.get<unknown>(
-      `/repos/${requested}/commits?per_page=1&sha=${encodeURIComponent(defaultBranch)}`,
+      `/repos/${fullName}/commits?per_page=1&sha=${encodeURIComponent(defaultBranch)}`,
     );
     head = parseHead(list(response.body)[0]);
   }
@@ -271,13 +281,13 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
   > = {};
 
   if (collect?.readme) {
-    const response = await optional(() => client.get<unknown>(`/repos/${requested}/readme`));
+    const response = await optional(() => client.get<unknown>(`/repos/${fullName}/readme`));
     extra.readme = response?.body ? parseReadme(response.body, collect.readmeExcerptChars) : null;
   }
 
   if (collect?.branches) {
     const response = await optional(() =>
-      client.get<unknown>(`/repos/${requested}/branches?per_page=${collect.branchLimit}`),
+      client.get<unknown>(`/repos/${fullName}/branches?per_page=${collect.branchLimit}`),
     );
     const branches: BranchSnapshot[] = [];
     for (const entry of list(response?.body)) {
@@ -290,14 +300,14 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
       if (branches.length >= collect.branchLimit) break;
       if (branches.some((branch) => branch.name === name)) continue;
       const one = await optional(() =>
-        client.get<unknown>(`/repos/${requested}/branches/${encodeURIComponent(name)}`),
+        client.get<unknown>(`/repos/${fullName}/branches/${encodeURIComponent(name)}`),
       );
       const branch = one?.body ? parseBranch(one.body, defaultBranch) : null;
       if (branch) branches.push(branch);
     }
     if (!branches.some((branch) => branch.default) && branches.length < collect.branchLimit) {
       const one = await optional(() =>
-        client.get<unknown>(`/repos/${requested}/branches/${encodeURIComponent(defaultBranch)}`),
+        client.get<unknown>(`/repos/${fullName}/branches/${encodeURIComponent(defaultBranch)}`),
       );
       const branch = one?.body ? parseBranch(one.body, defaultBranch) : null;
       if (branch) branches.push(branch);
@@ -307,7 +317,7 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
 
   if (collect?.commitComments && collect.commitCommentLimit > 0) {
     const response = await optional(() =>
-      client.get<unknown>(`/repos/${requested}/comments?per_page=${collect.commitCommentLimit}`),
+      client.get<unknown>(`/repos/${fullName}/comments?per_page=${collect.commitCommentLimit}`),
     );
     extra.commitComments = list(response?.body)
       .map(parseCommitComment)
@@ -317,7 +327,7 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
 
   if (collect?.issueComments && collect.issueCommentLimit > 0) {
     const response = await optional(() =>
-      client.get<unknown>(`/repos/${requested}/issues/comments?per_page=${collect.issueCommentLimit}`),
+      client.get<unknown>(`/repos/${fullName}/issues/comments?per_page=${collect.issueCommentLimit}`),
     );
     extra.issueComments = list(response?.body)
       .map(parseIssueComment)
@@ -327,10 +337,10 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
 
   if (collect?.workflows) {
     const [definitions, runs] = await Promise.all([
-      optional(() => client.get<unknown>(`/repos/${requested}/actions/workflows?per_page=${collect.workflowLimit}`)),
+      optional(() => client.get<unknown>(`/repos/${fullName}/actions/workflows?per_page=${collect.workflowLimit}`)),
       optional(() =>
         client.get<unknown>(
-          `/repos/${requested}/actions/runs?branch=${encodeURIComponent(defaultBranch)}&per_page=${collect.ciRuns}`,
+          `/repos/${fullName}/actions/runs?branch=${encodeURIComponent(defaultBranch)}&per_page=${collect.ciRuns}`,
         ),
       ),
     ]);
@@ -344,9 +354,12 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
   }
 
   const licenseRecord = record(meta["license"]);
+  const metaHtmlUrl = text(meta["html_url"]);
+  const htmlUrlIsCanonical =
+    metaHtmlUrl !== null && metaHtmlUrl.toLowerCase().endsWith(`/${fullName.toLowerCase()}`);
   return {
-    id: identity.fullName.toLowerCase(),
-    fullName: identity.fullName,
+    id: fullName.toLowerCase(),
+    fullName,
     description: text(meta["description"]),
     homepage: text(meta["homepage"]),
     topics: list(meta["topics"]).filter((topic): topic is string => typeof topic === "string"),
@@ -363,7 +376,7 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
     createdAt: text(meta["created_at"]),
     updatedAt: text(meta["updated_at"]),
     pushedAt: text(meta["pushed_at"]),
-    htmlUrl: text(meta["html_url"]) ?? `https://github.com/${identity.fullName}`,
+    htmlUrl: htmlUrlIsCanonical ? (metaHtmlUrl as string) : `https://github.com/${fullName}`,
     visibility: "public",
     releases,
     head,
@@ -399,12 +412,23 @@ export async function collectSnapshot(options: CollectOptions): Promise<Snapshot
 
   const repos: RepoSnapshot[] = [];
   const errors: SnapshotError[] = [];
+  const detectedAliases = new Map<string, string>();
   let hardFailure: LoomError | null = null;
 
   settled.forEach((result, index) => {
     const requested = requests[index] as string;
     const key = requested.toLowerCase();
     if (result.ok) {
+      // A redirect after an owner rename returns the canonical full name. Keep
+      // the old->new owner mapping so the diff can pair, not add plus remove.
+      const actual = result.value.fullName;
+      if (repoKey(requested) !== repoKey(actual)) {
+        const before = splitRepoName(requested);
+        const after = splitRepoName(actual);
+        if (before && after && before.name.toLowerCase() === after.name.toLowerCase()) {
+          detectedAliases.set(before.owner, after.owner);
+        }
+      }
       repos.push(result.value);
       return;
     }
@@ -454,6 +478,11 @@ export async function collectSnapshot(options: CollectOptions): Promise<Snapshot
         }
       : undefined;
 
+  const mergedOwnerAliases: Record<string, string> = { ...(options.ownerAliases ?? {}) };
+  for (const [from, to] of detectedAliases) {
+    if (!(from.toLowerCase() in mergedOwnerAliases)) mergedOwnerAliases[from] = to;
+  }
+
   // Keep the declared order so `source.repos` stays a function of config, not
   // of which request happened to finish first.
   return {
@@ -464,6 +493,14 @@ export async function collectSnapshot(options: CollectOptions): Promise<Snapshot
       repos: requests,
       releases: options.releases ?? 0,
       includeLatestCommit: options.includeLatestCommit !== false,
+      ...(Object.keys(mergedOwnerAliases).length > 0
+        ? {
+            ownerAliases: Object.entries(mergedOwnerAliases)
+              .map(([from, to]) => ({ from, to }))
+              .sort((a, b) => (a.from.toLowerCase() < b.from.toLowerCase() ? -1 : 1)),
+          }
+        : {}),
+      ...(options.identity ? { identity: options.identity } : {}),
       ...(collectSource ? { collect: collectSource } : {}),
       ...(options.discovery ? { discovery: options.discovery } : {}),
     },

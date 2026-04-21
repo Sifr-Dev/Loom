@@ -23,6 +23,7 @@ function schema(): Record<string, any> {
 describe("site schema artifact", () => {
   test("declares the same version the code emits", () => {
     expect(schema().properties.schema.const).toBe(SITE_SCHEMA);
+    expect(schema().properties).toHaveProperty("ownerAliases");
     expect(schema().required).toEqual(
       expect.arrayContaining(["schema", "snapshot", "complete", "projects", "aliases", "errors"]),
     );
@@ -54,7 +55,7 @@ describe("site schema artifact", () => {
       expect(definition.properties).toHaveProperty(key);
     }
 
-    for (const key of ["schema", "snapshot", "complete", "projects", "aliases", "errors"]) {
+    for (const key of ["schema", "snapshot", "complete", "projects", "aliases", "ownerAliases", "errors"]) {
       expect(record).toHaveProperty(key);
     }
   });

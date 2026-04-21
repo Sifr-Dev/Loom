@@ -20,6 +20,16 @@
         "properties": { "from": { "type": "string" }, "to": { "type": "string" } }
       }
     },
+    "ownerAliases": {
+      "type": "array",
+      "description": "Old owner login -> current login; additive within @1.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to"],
+        "properties": { "from": { "type": "string" }, "to": { "type": "string" } }
+      }
+    },
     "errors": { "type": "array", "items": { "$ref": "#/$defs/error" } }
   },
   "$defs": {
