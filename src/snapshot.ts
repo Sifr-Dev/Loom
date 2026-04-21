@@ -75,6 +75,13 @@ export function normalizeSnapshot(payload: SnapshotPayload): SnapshotPayload {
     source: {
       ...payload.source,
       repos: [...new Set(payload.source.repos.map((repo) => repo.toLowerCase()))].sort(byCodeUnit),
+      ...(payload.source.ownerAliases
+        ? {
+            ownerAliases: [...new Map(
+              payload.source.ownerAliases.map((entry) => [entry.from.toLowerCase(), entry]),
+            ).values()].sort((a, b) => byCodeUnit(a.from.toLowerCase(), b.from.toLowerCase())),
+          }
+        : {}),
       ...(payload.source.discovery
         ? {
             discovery: {

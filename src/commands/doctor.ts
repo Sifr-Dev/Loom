@@ -1,4 +1,5 @@
 import { EXIT, describeError, LoomError } from "../errors.ts";
+import { aliasCycles } from "../config.ts";
 import { FileCache } from "../github/cache.ts";
 import type { SnapshotStore } from "../store.ts";
 import { DeliveryLog } from "../webhook/delivery.ts";
@@ -69,6 +70,23 @@ export async function runDoctorCommand(ctx: CliContext, flags: Record<string, Fl
       "branches",
       "ok",
       `${config.branches.join(", ")} plus each repository's discovered default branch`,
+    );
+
+    const repoCycles = aliasCycles(config.aliases);
+    add(
+      "repo-aliases",
+      repoCycles.length === 0 ? "ok" : "fail",
+      repoCycles.length === 0
+        ? `${Object.keys(config.aliases).length} entr${Object.keys(config.aliases).length === 1 ? "y" : "ies"}`
+        : `cycle: ${repoCycles.map((cycle) => cycle.join(" -> ")).join("; ")}`,
+    );
+    const ownerCycles = aliasCycles(config.ownerAliases);
+    add(
+      "owner-aliases",
+      ownerCycles.length === 0 ? "ok" : "fail",
+      ownerCycles.length === 0
+        ? `${Object.keys(config.ownerAliases).length} entr${Object.keys(config.ownerAliases).length === 1 ? "y" : "ies"}`
+        : `cycle: ${ownerCycles.map((cycle) => cycle.join(" -> ")).join("; ")}`,
     );
 
     const store = await storeFrom(ctx, flags, config, { create: false });

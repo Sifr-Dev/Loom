@@ -29,10 +29,21 @@ export function assertPublicRepo(requested: string, payload: unknown): PublicRep
     throw new LoomError("github_error", `repository payload for ${requested} has no full_name`, { repo: requested });
   }
   if (repoKey(fullName) !== repoKey(requested)) {
-    throw new LoomError("github_error", `requested ${requested} but GitHub returned ${fullName}`, {
-      repo: requested,
-      returned: fullName,
-    });
+    // An account rename can redirect `OldOwner/repo` to `NewOwner/repo`. The
+    // repository name must still match exactly; only the owner may differ, and
+    // the caller canonicalises it through the owner alias table.
+    const requestedParts = requested.split("/");
+    const returnedParts = fullName.split("/");
+    const sameName =
+      requestedParts.length === 2 &&
+      returnedParts.length === 2 &&
+      requestedParts[1]?.toLowerCase() === returnedParts[1]?.toLowerCase();
+    if (!sameName) {
+      throw new LoomError("github_error", `requested ${requested} but GitHub returned ${fullName}`, {
+        repo: requested,
+        returned: fullName,
+      });
+    }
   }
   if (record["private"] === true) {
     throw guardError(`refusing to snapshot private repository ${fullName}`, { repo: fullName });

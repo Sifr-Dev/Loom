@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { EXIT, LoomError } from "../errors.ts";
 import { canonicalize } from "../canonical.ts";
 import { readTextIfExists, writeFileAtomic } from "../fs.ts";
-import { computeSnapshot } from "../pipeline.ts";
+import { computeSnapshot, ownerAliasesOf } from "../pipeline.ts";
 import { buildSiteRecord, siteDigest } from "../site.ts";
 import { renderSiteModule, type CuratedEntry } from "../site-module.ts";
 import type { FlagValue } from "../args.ts";
@@ -98,7 +98,10 @@ export async function runExportCommand(ctx: CliContext, flags: Record<string, Fl
       throw new LoomError("usage", `unknown export source: ${source}`, { source, allowed: ["head", "remote"] });
     }
 
-    const record = buildSiteRecord(snapshot, { aliases: config.aliases });
+    const record = buildSiteRecord(snapshot, {
+      aliases: config.aliases,
+      ownerAliases: { ...config.ownerAliases, ...ownerAliasesOf(snapshot) },
+    });
     const digest = siteDigest(record);
     const format = (flag(flags, "format") ?? "json").toLowerCase();
     let bytes: string;

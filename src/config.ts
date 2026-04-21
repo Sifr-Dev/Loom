@@ -88,6 +88,11 @@ export type LoomConfig = {
   includeLatestCommit: boolean;
   /** Old repository id -> new repository id, for renames. */
   aliases: Record<string, string>;
+  /**
+   * Old GitHub owner login -> current owner login. Applied before repository
+   * aliases so an account rename canonicalises every repository under it.
+   */
+  ownerAliases: Record<string, string>;
   /** Automatic public-owner discovery. */
   discovery: DiscoveryConfig;
   /** Opt-in enrichment sources; every one is bounded. */
@@ -107,6 +112,7 @@ export const DEFAULT_CONFIG: LoomConfig = {
   releases: 5,
   includeLatestCommit: true,
   aliases: {},
+  ownerAliases: {},
   discovery: { owners: [], include: [], exclude: [], includeArchived: false, includeForks: false },
   collect: {
     readme: false,
@@ -177,6 +183,68 @@ export function repoGlobMatches(pattern: string, repo: string): boolean {
 /** Normalises `owner/name` for case-insensitive comparison (GitHub names are case-insensitive). */
 export function repoKey(value: string): string {
   return value.toLowerCase();
+}
+
+/** Follow an owner-alias chain, stopping on cycles or after eight hops. */
+export function resolveOwnerAlias(owner: string, aliases: Record<string, string>): string {
+  const map = new Map<string, string>();
+  for (const [from, to] of Object.entries(aliases)) map.set(from.toLowerCase(), to);
+  let current = owner;
+  const seen = new Set<string>([owner.toLowerCase()]);
+  for (let depth = 0; depth < 8; depth += 1) {
+    const next = map.get(current.toLowerCase());
+    if (!next || seen.has(next.toLowerCase())) return current;
+    seen.add(next.toLowerCase());
+    current = next;
+  }
+  return current;
+}
+
+/** Split `owner/name`, returning `null` when it is not a repository name. */
+export function splitRepoName(fullName: string): { owner: string; name: string } | null {
+  if (!isRepoName(fullName)) return null;
+  const slash = fullName.indexOf("/");
+  return { owner: fullName.slice(0, slash), name: fullName.slice(slash + 1) };
+}
+
+/** Apply owner aliases to the owner part, preserving the repository name. */
+export function canonicalRepoKey(fullName: string, ownerAliases: Record<string, string>): string {
+  const parts = splitRepoName(fullName);
+  if (!parts) return fullName.toLowerCase();
+  return `${resolveOwnerAlias(parts.owner, ownerAliases)}/${parts.name}`.toLowerCase();
+}
+
+/** Display-cased form of `canonicalRepoKey`, using the alias target's casing. */
+export function canonicalRepoDisplay(fullName: string, ownerAliases: Record<string, string>): string {
+  const parts = splitRepoName(fullName);
+  if (!parts) return fullName;
+  const owner = resolveOwnerAlias(parts.owner, ownerAliases);
+  return owner === parts.owner ? fullName : `${owner}/${parts.name}`;
+}
+
+/** Aliases that form a cycle, for `loom doctor`. Empty when the table is sound. */
+export function aliasCycles(aliases: Record<string, string>): string[][] {
+  const map = new Map<string, string>();
+  for (const [from, to] of Object.entries(aliases)) map.set(from.toLowerCase(), to.toLowerCase());
+  const cycles: string[][] = [];
+  const done = new Set<string>();
+  for (const start of map.keys()) {
+    const path: string[] = [];
+    const index = new Map<string, number>();
+    let current: string | undefined = start;
+    while (current !== undefined && map.has(current) && !done.has(current)) {
+      const at = index.get(current);
+      if (at !== undefined) {
+        cycles.push([...path.slice(at), current]);
+        break;
+      }
+      index.set(current, path.length);
+      path.push(current);
+      current = map.get(current);
+    }
+    for (const node of path) done.add(node);
+  }
+  return cycles;
 }
 
 function expectObject(value: unknown, path: string): Record<string, unknown> {
@@ -403,6 +471,21 @@ export function parseConfig(raw: unknown): LoomConfig {
       out[from] = target;
     }
     merged.aliases = out;
+  }
+
+  if (root["ownerAliases"] !== undefined) {
+    const ownerAliases = expectObject(root["ownerAliases"], "ownerAliases");
+    const out: Record<string, string> = {};
+    for (const [from, to] of Object.entries(ownerAliases)) {
+      if (!OWNER_PATTERN.test(from)) throw configError(`ownerAliases key is not a GitHub login: ${from}`);
+      const target = expectString(to, `ownerAliases.${from}`);
+      if (!OWNER_PATTERN.test(target)) throw configError(`ownerAliases.${from} is not a GitHub login: ${target}`);
+      if (from.toLowerCase() === target.toLowerCase()) {
+        throw configError(`ownerAliases.${from} points at itself`);
+      }
+      out[from] = target;
+    }
+    merged.ownerAliases = out;
   }
 
   merged.discovery = parseDiscovery(root["discovery"]);
