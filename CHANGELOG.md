@@ -7,6 +7,16 @@ All notable changes are recorded here. The version is the `package.json` and
 
 ### Added
 
+- `ownerAliases`: account-rename canonicalisation applied before every request.
+  A renamed owner (explicit alias or a redirect) moves all entity ids in one
+  `updated` event with `previousId`, rewrites project/owner/links, and records
+  `ownerAliases` in `loom/site@1`. `discovery.owners: ["me"]` resolves the
+  authenticated login via `GET /user`; doctor fails on alias cycles.
+- `loom export --format ts --package none` emits a self-contained module with
+  local `SiteProject`/`SiteRecord` types, so the deployed site needs no SDK
+  install. Package-import mode remains the default.
+- `docs/MIGRATION-ACCOUNT-RENAME.md` and a dry-run-by-default
+  `scripts/migrate-account-rename.ts` template for the future one-time pass.
 - Public TypeScript SDK: `Loom` class (`open`, `attach`, `sync`, `snapshot`,
   `diff`, `siteRecord`, `siteModule`, `discover`, `subscribe`, `use`,
   `verifyWebhook`, `receiver`, `close`/`drain`), plus `createLoom` and

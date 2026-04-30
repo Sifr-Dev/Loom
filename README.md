@@ -168,6 +168,7 @@ it names the environment variable that holds each one.
   "releases": 3,
   "includeLatestCommit": true,
   "aliases": { "Sifr-Dev/OldName": "Sifr-Dev/NewName" },
+  "ownerAliases": { "OldLogin": "NewLogin" },
   "discovery": {
     "owners": ["Sifr-Dev"],
     "include": [],
@@ -206,6 +207,16 @@ archived repositories, and forks are excluded by default; `include`/`exclude`
 globs (`Sifr-Dev/*`, `Sifr-Dev/Ob?erse`) narrow the set deterministically.
 Explicit `repos` remain supported and bypass discovery policy. A discovery
 failure aborts the sync, so a partial list can never look like deletions.
+
+`ownerAliases` keeps an **account rename** canonical: old login -> current login
+is applied before every request, so repository ids, diffs, and site data use the
+new login and an old owner never appears in project data. Use
+`discovery.owners: ["me"]` to track the authenticated account via `GET /user`;
+a redirect from the old login is detected automatically, while a hard `404`
+needs an explicit alias (doctor reports alias cycles). See
+[docs/MIGRATION-ACCOUNT-RENAME.md](docs/MIGRATION-ACCOUNT-RENAME.md) for the
+one-time human/CLI checklist; Loom cannot rename the account or rewrite
+arbitrary source.
 
 Privacy boundary: discovery reads the public owner/repository endpoints, filters
 any `private: true` or non-`public` visibility entry before it is even fetched,
@@ -363,7 +374,7 @@ $ curl -s localhost:8787/healthz
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 214 tests, 22 files
+bun test               # 224 tests, 23 files
 bun run build          # bundles src/cli.ts to dist/cli.js
 bun run demo:determinism
 bun run bench          # measured conditional-request / deploy evidence

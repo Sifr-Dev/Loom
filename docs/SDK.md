@@ -75,6 +75,18 @@ Lower-level exports (all typed) let you use one layer only:
 `GitHubClient`, `discoverRepositories`, `diffSnapshots`, `buildSiteRecord`,
 `renderSiteModule`, `SnapshotStore`, `WebhookReceiver`, `runSync`.
 
+### Website module modes
+
+```ts
+await loom.siteModule();                    // imports SiteProject from the SDK
+await loom.siteModule({ packageName: "none" }); // self-contained types
+```
+
+The CLI equivalent is `loom export --format ts --package none`. Self-contained
+mode embeds `SiteProject`/`SiteRecord` in the generated file, so a deployed site
+needs no `@sifr-dev/loom` install. The default package-import mode remains for
+SDK consumers. Both modes are deterministic and work with `--check`.
+
 ### Plugins
 
 ```ts
@@ -127,6 +139,7 @@ and closes in a `finally`.
   "releases": 5,
   "includeLatestCommit": true,
   "aliases": {},                      // old id -> new id, for renames
+  "ownerAliases": {},                 // old owner login -> current (account rename)
   "collect": {
     "readme": true, "readmeExcerptChars": 600,
     "branches": true, "branchLimit": 10, "extraBranches": [],
@@ -147,6 +160,15 @@ and closes in a `finally`.
 the snapshot forever. With every flag false, the snapshot is the pre-SDK shape
 (metadata, languages, releases, latest commit).
 
+`ownerAliases` handles a GitHub account rename: it is applied to every explicit
+repo and discovery owner before any request, so ids, diffs, and the site record
+become canonical and an old owner never leaks into project data. A redirect from
+the old login is recorded automatically; a hard `404` requires an explicit
+alias. `discovery.owners: ["me"]` resolves the authenticated login through
+`GET /user` (PAT required). `loom doctor` fails on alias cycles. See
+[`MIGRATION-ACCOUNT-RENAME.md`](MIGRATION-ACCOUNT-RENAME.md) for the one-time
+checklist — Loom cannot rename the account or rewrite arbitrary source.
+
 ## Authentication and PAT scopes
 
 Public reads work anonymously at 60 requests/hour. **Live sync should use a
@@ -162,6 +184,7 @@ error messages are redacted.
 | releases | `/releases` | none |
 | README, commit/issue comments | `/readme`, `/comments`, `/issues/comments` | none |
 | workflows, CI runs | `/actions/workflows`, `/actions/runs` | none for public Actions |
+| authenticated identity (`owners: ["me"]`) | `/user` | any valid token |
 
 A **fine-grained PAT** with `public_repo` read (or a classic PAT with `repo`
 for private repositories, which Loom rejects by policy) is enough. Loom only

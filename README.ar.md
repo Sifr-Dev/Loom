@@ -156,6 +156,7 @@ await loom.close();
   "releases": 3,
   "includeLatestCommit": true,
   "aliases": { "Sifr-Dev/OldName": "Sifr-Dev/NewName" },
+  "ownerAliases": { "OldLogin": "NewLogin" },
   "discovery": {
     "owners": ["Sifr-Dev"],
     "include": [],
@@ -288,7 +289,7 @@ $ curl -s localhost:8787/healthz
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 214 اختبارًا، 22 ملفًا
+bun test               # 224 اختبارًا، 23 ملفًا
 bun run build          # bundles src/cli.ts to dist/cli.js
 bun run demo:determinism
 bun run bench          # دليل مقاس للطلبات الشرطية وإعادة النشر
