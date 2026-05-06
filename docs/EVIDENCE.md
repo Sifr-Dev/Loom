@@ -159,25 +159,20 @@ appearance, and the live path will pick it up with no config change once public.
 ## Live scheduled workflow and dispatch (2025-01-06)
 
 `gh workflow run site-sync.yml -R Sifr-Dev/Loom` completed successfully as run
-`46480857925` on `4f82925` (workflow_dispatch). It used the configured
-`SITE_REPO=Sifr-Dev/Negative` variable and the `SITE_DISPATCH_TOKEN` secret, and
-`LOOM_GITHUB_TOKEN` is now present for full-rate live reads (presence verified;
-values never printed).
+`46505945132` on `f9b5421` (workflow_dispatch), after the self-contained export
+change. It used `SITE_REPO=Sifr-Dev/Negative`, `SITE_DISPATCH_TOKEN`, and
+`LOOM_GITHUB_TOKEN` (presence verified; values never printed).
 
-- published `site.json` (131,501 bytes, 40 projects, `complete=true`) and the
-  typed `projects.ts` (169,406 bytes) on `loom-data` at commit `98fa840`;
-- every step succeeded, including `Export the site record and typed module`,
-  `Publish the record`, and `Dispatch exactly one site redeploy`;
-- dispatched exactly one site run, `46481012879` in `Sifr-Dev/Negative`
-  (`repository_dispatch`, title `loom-sync`), which completed successfully;
-- the earlier run `46435282515` published the JSON record only; this run proves
-  the typed-module path too.
+- published `site.json` (40 projects, `complete=true`, `ownerAliases=[]`) and a
+  **self-contained** `projects.ts` (`grep -c '@sifr-dev/loom'` = 0, local
+  `SiteRecord`, `OWNER_ALIASES`) on `loom-data` at commit `479c626`;
+- every step succeeded, including the typed-module export and dispatch;
+- dispatched exactly one site run, `46506065969` in `Sifr-Dev/Negative`
+  (`repository_dispatch`, title `loom-sync`), which completed successfully.
 
-Important boundary: the site workflow that received the dispatch still uses its
-own hardcoded 38-repository config and did not consume the 40-project
-`loom-data` record. The Loom side is automatic; the site receiver update is
-tracked with worker2 in `Sifr-Dev/Negative#1`. This is a remaining integration
-limitation, not a claim that the site already renders the new repositories.
+The earlier run `46480857925` proved the JSON+module workflow; `479c626` is the
+first deployed module that needs no `@sifr-dev/loom` install. The site receiver
+update is still tracked with worker2 in `Sifr-Dev/Negative#1`.
 
 ## SDK and packaging (2025-01-06)
 
