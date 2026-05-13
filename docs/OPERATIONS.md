@@ -1,6 +1,6 @@
 # Operations
 
-This is the runbook for deploying and keeping Loom honest. It describes the
+This is the runbook for deploying and running Loom. It describes the
 guarantees the code actually implements, the signals to watch, and the exact
 recovery actions.
 
