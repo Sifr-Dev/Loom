@@ -54,7 +54,7 @@ gh auth status
 gh auth login
 
 # 3. Update the committed author identity in each checkout that must change.
-git config user.name  "Mohamed Salahi"
+git config user.name  "Mohamed Salahy"
 git config user.email "264395179+mohamedsalahi@users.noreply.github.com"
 
 # 4. Update remotes (list first, then set only the intended ones).
