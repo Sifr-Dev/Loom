@@ -55,7 +55,7 @@
           "commit": {
             "author": {
               "date": "2025-01-06T07:14:00Z",
-              "name": "Mohamed Salahi"
+              "name": "Mohamed Salahy"
             },
             "message": "feat: content-addressed snapshot store"
           },
@@ -139,7 +139,7 @@
           "commit": {
             "author": {
               "date": "2025-01-06T18:41:00Z",
-              "name": "Mohamed Salahi"
+              "name": "Mohamed Salahy"
             },
             "message": "docs: describe Stele as a Bun program rather than a binary"
           },
@@ -240,7 +240,7 @@
           "commit": {
             "message": "docs: first tutorial",
             "author": {
-              "name": "Mohamed Salahi",
+              "name": "Mohamed Salahy",
               "date": "2025-01-06T00:00:00Z"
             }
           }
