@@ -174,7 +174,7 @@
           "commit": {
             "author": {
               "date": "2025-01-06T07:14:00Z",
-              "name": "Mohamed Salahi"
+              "name": "Mohamed Salahy"
             },
             "message": "feat: content-addressed snapshot store"
           },
@@ -245,7 +245,7 @@
           "commit": {
             "message": "feat: become public",
             "author": {
-              "name": "Mohamed Salahi",
+              "name": "Mohamed Salahy",
               "date": "2025-01-06T11:59:00Z"
             }
           }
