@@ -2,7 +2,7 @@ import { CancelledError, combineSignals, throwIfAborted } from "../concurrency.t
 import { LoomError } from "../errors.ts";
 import { redactUrl } from "../secrets.ts";
 import { USER_AGENT } from "../version.ts";
-import type { CacheEntry, ResponseCache } from "./cache.ts";
+import type { CacheEntry, ResponseCache } from "./memory-cache.ts";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 

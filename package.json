@@ -1,7 +1,7 @@
 {
   "name": "@sifr-dev/loom",
   "version": "0.3.0",
-  "description": "TypeScript framework for synchronising public GitHub repositories into deterministic snapshots and typed website data.",
+  "description": "TypeScript SDK that turns public GitHub repositories into deterministic snapshots and typed portfolio-site data.",
   "type": "module",
   "license": "MIT",
   "author": "Mohamed Salahy <264395179+mohamedsalahi@users.noreply.github.com>",
@@ -12,12 +12,14 @@
   "homepage": "https://github.com/Sifr-Dev/Loom",
   "keywords": [
     "github",
+    "portfolio",
     "sdk",
-    "framework",
     "snapshot",
     "webhook",
     "etag",
-    "bun"
+    "typescript",
+    "bun",
+    "browser"
   ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -28,18 +30,27 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./browser": {
+      "types": "./dist/types/browser.d.ts",
+      "import": "./dist/browser.js",
+      "default": "./dist/browser.js"
+    },
+    "./schema/site@1.json": "./schema/site@1.json",
     "./package.json": "./package.json"
   },
   "bin": {
     "loom": "./dist/cli.js"
   },
   "files": [
-    "dist/index.js",
-    "dist/cli.js",
-    "dist/types",
-    "src",
-    "docs",
+    "dist",
     "schema",
+    "docs/SDK.md",
+    "docs/SITE_CONTRACT.md",
+    "docs/CONFIGURATION.md",
+    "docs/OPERATIONS.md",
+    "docs/VERIFICATION.md",
+    "docs/MIGRATION-ACCOUNT-RENAME.md",
+    "docs/site-integration.md",
     "README.md",
     "README.ar.md",
     "LICENSE",
@@ -56,7 +67,7 @@
     "loom": "bun src/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "build": "bun run build:types && bun build src/index.ts --target bun --outdir dist --format esm && bun build src/cli.ts --target bun --outdir dist --minify",
+    "build": "bun run build:types && bun build src/index.ts --target bun --outdir dist --format esm && bun build src/browser.ts --target browser --outdir dist --format esm && bun build src/cli.ts --target bun --outdir dist --minify",
     "build:types": "tsc -p tsconfig.build.json && bun scripts/rewrite-declarations.ts",
     "bench": "bun scripts/benchmark.ts",
     "verify": "bun run typecheck && bun run test && bun run build && bun run demo:sync && bun run demo:determinism",
@@ -68,5 +79,9 @@
   "devDependencies": {
     "@types/bun": "^1.4.0",
     "typescript": "^7.0.2"
-  }
+  },
+  "bugs": {
+    "url": "https://github.com/Sifr-Dev/Loom/issues"
+  },
+  "sideEffects": false
 }

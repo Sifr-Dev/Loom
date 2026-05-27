@@ -548,10 +548,20 @@ export function parseConfig(raw: unknown): LoomConfig {
   return merged;
 }
 
+/** The one Bun global this module uses, looked up at call time. */
+type FileRuntime = { file: (path: string) => { exists(): Promise<boolean>; text(): Promise<string> } };
+
 /** Load and validate a config file. A missing file yields defaults. */
 export async function loadConfig(path: string | null): Promise<LoomConfig> {
   if (path === null) return structuredClone(DEFAULT_CONFIG);
-  const file = Bun.file(path);
+  const runtime = (globalThis as { Bun?: FileRuntime }).Bun;
+  if (runtime === undefined || typeof runtime.file !== "function") {
+    throw configError(
+      "loadConfig needs Bun file access; in a browser pass a config object to parseConfig instead",
+      { path },
+    );
+  }
+  const file = runtime.file(path);
   if (!(await file.exists())) {
     if (path === "loom.config.json") return structuredClone(DEFAULT_CONFIG);
     throw configError(`config file not found: ${path}`);
