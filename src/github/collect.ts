@@ -1,4 +1,5 @@
 import { assertRepoRequest, assertPublicRepo } from "./guard.ts";
+import { decodeBase64 } from "../base64.ts";
 import type { GitHubClient } from "./client.ts";
 import type {
   BranchSnapshot,
@@ -133,7 +134,7 @@ function parseReadme(value: unknown, excerptChars: number): ReadmeSnapshot | nul
     // Decode only as much as the excerpt needs: base64 is ~4/3 of the raw size.
     const encodedSlice = content.slice(0, Math.ceil((excerptChars * 4) / 3) + 8);
     try {
-      const decoded = Buffer.from(encodedSlice, "base64").toString("utf8");
+      const decoded = decodeBase64(encodedSlice);
       excerpt = decoded.slice(0, excerptChars).replace(/\s+$/u, "");
       if (excerpt.length === 0) excerpt = null;
     } catch {

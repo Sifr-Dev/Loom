@@ -1,15 +1,9 @@
-import { createHash } from "node:crypto";
-
 import { canonicalize } from "./canonical.ts";
+import { sha256Hex } from "./sha256.ts";
+
+export { sha256Hex };
 
 export const DIGEST_PREFIX = "sha256:";
-
-/** Lowercase hex SHA-256 of a string or byte sequence. */
-export function sha256Hex(input: string | Uint8Array): string {
-  const hash = createHash("sha256");
-  hash.update(input);
-  return hash.digest("hex");
-}
 
 /** Content address of a JSON value: `sha256:<hex>` over canonical JSON. */
 export function digestOf(value: unknown): string {

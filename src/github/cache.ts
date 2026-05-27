@@ -1,20 +1,13 @@
 import { canonicalize } from "../canonical.ts";
 import { quarantineFile, readTextIfExists, writeFileAtomic } from "../fs.ts";
+import type { CacheEntry, ResponseCache } from "./memory-cache.ts";
+
+export { MemoryCache } from "./memory-cache.ts";
+export type { CacheEntry, ResponseCache } from "./memory-cache.ts";
 
 export const CACHE_SCHEMA = "loom/http-cache@1";
 /** Read-only compatibility with the pre-release layout. */
 export const LEGACY_CACHE_SCHEMAS = ["loom/http-cache@0"] as const;
-
-export type CacheEntry = {
-  /** Strong ETag from GitHub. */
-  etag: string;
-  /** Parsed response body, replayed on 304. */
-  body: unknown;
-  /** ISO timestamp of the fetch that produced the entry. */
-  fetchedAt: string;
-  /** Next-page URL from the Link header, so a 304 can continue pagination. */
-  next?: string | null;
-};
 
 export type CacheFile = {
   schema: string;
@@ -26,33 +19,6 @@ export type CacheOpenResult = {
   recovered: boolean;
   quarantined: string | null;
 };
-
-export interface ResponseCache {
-  get(key: string): CacheEntry | undefined;
-  set(key: string, entry: CacheEntry): void;
-  save(): Promise<void>;
-  size(): number;
-}
-
-export class MemoryCache implements ResponseCache {
-  readonly #entries = new Map<string, CacheEntry>();
-
-  get(key: string): CacheEntry | undefined {
-    return this.#entries.get(key);
-  }
-
-  set(key: string, entry: CacheEntry): void {
-    this.#entries.set(key, entry);
-  }
-
-  async save(): Promise<void> {
-    /* nothing durable */
-  }
-
-  size(): number {
-    return this.#entries.size;
-  }
-}
 
 function isEntry(value: unknown): value is CacheEntry {
   if (value === null || typeof value !== "object") return false;
