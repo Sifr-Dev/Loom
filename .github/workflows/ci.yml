@@ -37,6 +37,18 @@ jobs:
       - name: Build
         run: bun run build
 
+      - name: Install the example consumer
+        working-directory: examples/portfolio-sync
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck the example consumer
+        working-directory: examples/portfolio-sync
+        run: bun run typecheck
+
+      - name: Run the example consumer
+        working-directory: examples/portfolio-sync
+        run: bun run start
+
       - name: Sync the recorded fixture
         run: bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo --json
 
@@ -67,6 +79,18 @@ jobs:
 
       - name: Package the SDK
         run: bun pm pack
+
+      - name: The tarball carries runtime artifacts and consumer docs only
+        run: |
+          tgz="$(ls sifr-dev-loom-*.tgz | head -n 1)"
+          tar -tzf "$tgz" | grep -q "^package/dist/browser.js$"
+          tar -tzf "$tgz" | grep -q "^package/dist/index.js$"
+          tar -tzf "$tgz" | grep -q "^package/dist/types/browser.d.ts$"
+          tar -tzf "$tgz" | grep -q "^package/schema/site@1.json$"
+          if tar -tzf "$tgz" | grep -Eq "^package/(src|tests|fixtures|examples)/"; then
+            echo "the tarball ships development files" >&2
+            exit 1
+          fi
 
       - name: Diff the store against itself
         run: |
