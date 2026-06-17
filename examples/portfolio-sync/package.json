@@ -1,0 +1,17 @@
+{
+  "name": "loom-portfolio-sync",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimal portfolio consumer of @sifr-dev/loom",
+  "scripts": {
+    "start": "bun src/sync.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sifr-dev/loom": "file:../.."
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}
