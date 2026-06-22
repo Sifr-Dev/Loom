@@ -79,6 +79,7 @@ describe("the shipped schema accepts what the code emits", () => {
     const captured = captureContext(dir);
     expect(await runCli(["sync", "--fixture", FIXTURE_DIR], captured.ctx)).toBe(0);
     expect(await runCli(["export", "--out", "site.json"], captured.ctx)).toBe(0);
+    expect(captured.stdout.join("\n")).toContain("loom export: wrote site.json from");
 
     const text = await readFile(join(dir, "site.json"), "utf8");
     const record = JSON.parse(text) as Record<string, unknown>;
