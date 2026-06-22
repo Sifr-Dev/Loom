@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 
 import { EXIT, LoomError } from "../errors.ts";
 import { canonicalize } from "../canonical.ts";
@@ -39,6 +39,12 @@ export const EXPORT_FLAGS = {
   "log-format": "string",
   help: "boolean",
 } as const;
+
+/** Print a path the way the operator typed it when it stays inside the cwd. */
+function displayPath(cwd: string, path: string): string {
+  const inside = relative(cwd, path);
+  return inside.length > 0 && !inside.startsWith("..") && !isAbsolute(inside) ? inside : path;
+}
 
 async function readCurated(path: string): Promise<Record<string, CuratedEntry>> {
   const file = Bun.file(path);
@@ -125,7 +131,7 @@ export async function runExportCommand(ctx: CliContext, flags: Record<string, Fl
       const existing = await readTextIfExists(path);
       const same = existing !== null && existing.trim() === bytes.trim();
       if (!json) {
-        out(ctx, `loom export: ${same ? "up-to-date" : "stale"} ${path} (${digest})`);
+        out(ctx, `loom export: ${same ? "up-to-date" : "stale"} ${displayPath(ctx.cwd, path)} (${digest})`);
       }
       return same ? EXIT.ok : EXIT.unchanged;
     }
@@ -133,7 +139,7 @@ export async function runExportCommand(ctx: CliContext, flags: Record<string, Fl
     if (outPath !== null) {
       const path = resolve(ctx.cwd, outPath);
       await writeFileAtomic(path, bytes);
-      if (!json) out(ctx, `loom export: wrote ${path} from ${snapshot.id} (${digest})`);
+      if (!json) out(ctx, `loom export: wrote ${displayPath(ctx.cwd, path)} from ${snapshot.id} (${digest})`);
     }
 
     if (json) {
