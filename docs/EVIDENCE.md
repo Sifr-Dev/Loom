@@ -11,13 +11,13 @@ $ bun run typecheck
 tsc --noEmit                                  # clean, strict + noUncheckedIndexedAccess
 
 $ bun test
-224 pass, 0 fail, 1109 expect() calls across 23 files
+244 pass, 0 fail, 1225 expect() calls across 27 files
 
 $ bun run build
-Bundled 31 modules into dist/index.js (155.6 KB) and 44 into dist/cli.js (109.4 KB); 28 declaration files
+Bundled 35 modules into dist/index.js (170.6 KB), 23 into dist/browser.js (93.9 KB), and 48 into dist/cli.js (118.6 KB); 32 declaration files
 
 $ bun run demo:determinism
-loom determinism: ok — sha256:27ad6635... (2 repos, 4 releases)
+loom determinism: ok sha256:8aa70586... (2 repos, 4 releases)
   store A: created, then unchanged (8 conditional 304s)
   store B: created independently, 1 identical object in 1 prefix dir
   verify: A 20 checks ok, B 20 checks ok
@@ -27,10 +27,10 @@ loom determinism: ok — sha256:27ad6635... (2 repos, 4 releases)
 
 ```json
 {"schema":"loom/bench@1","cycles":100,
- "cold":{"ms":39.65,"status":"created","requests":8,"notModified":0},
- "warm":{"totalMs":138.42,"perPollMs":1.38,"requests":800,"notModified":800,
+ "cold":{"ms":27.84,"status":"created","requests":8,"notModified":0},
+ "warm":{"totalMs":96.29,"perPollMs":0.96,"requests":800,"notModified":800,
           "commits":0,"triggerCalls":1,"conditionalHitRate":1},
- "maxRssKb":73364}
+ "maxRssKb":77112}
 ```
 
 Interpretation:

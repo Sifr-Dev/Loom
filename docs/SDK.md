@@ -25,8 +25,33 @@ GitHub (public, PAT-authenticated reads)
 bun add @sifr-dev/loom
 ```
 
-Loom targets Bun (it uses `Bun.file` and is built for the Bun runtime). The
-public package ships `dist/index.js` (ESM) and `dist/types` declarations.
+Loom is built for Bun. The `Loom` class and the store also run in Node 20 or
+newer; reading a config file with `Loom.open("loom.config.json")` and the
+`serve` command use Bun APIs, so in Node pass a config object and run the HTTP
+receiver on Bun. The public package ships `dist/index.js` (ESM),
+`dist/browser.js` (the environment-free data entry), and `dist/types`
+declarations. The package is not
+on the npm registry yet, so until the release lands, install it from the
+repository or a packed tarball:
+
+```bash
+bun add ../Loom
+(cd ../Loom && bun pm pack) && bun add ../Loom/sifr-dev-loom-0.3.0.tgz
+```
+
+## Entry points
+
+| Specifier | Runtime | Contents |
+| --- | --- | --- |
+| `@sifr-dev/loom` | Bun or Node | `Loom`, `runSync`, `SnapshotStore`, webhooks, triggers, metrics, CLI plumbing |
+| `@sifr-dev/loom/browser` | any | config parsing, `GitHubClient`, caches, collection, diff, site record, module renderer |
+| `@sifr-dev/loom/schema/site@1.json` | any | the JSON Schema for `loom/site@1` |
+
+`@sifr-dev/loom/browser` is safe to import in a page, a worker, or an edge
+function: its module graph has no `node:` builtin, no Bun global, and no
+`Buffer` or `process` access. It reads with `fetch` and derives the record in
+memory. Persistence, signed webhooks, and deploy triggers stay in the root entry
+because they need a filesystem and an HMAC implementation.
 
 ## Quick start
 
@@ -53,6 +78,35 @@ await loom.close();                          // abort + drain
 `Loom.open` accepts a path, a parsed `LoomConfig`, or a raw config object. Use
 `Loom.attach(config, store)` to reuse an already-open store.
 
+## In a website
+
+```ts
+import { collectSite, renderSiteModule } from "@sifr-dev/loom/browser";
+
+const record = await collectSite({
+  repos: ["Ada/portfolio", "Ada/notes"],
+  releases: 3,
+  collect: { readme: true },
+});
+
+for (const project of record.projects) {
+  console.log(project.fullName, project.stars, project.release?.tag, project.head?.message);
+}
+
+const module = renderSiteModule(record, { packageName: "none" });
+```
+
+`collectSite` validates the config with the CLI rules, reads public GitHub
+state, and returns the `loom/site@1` record. It accepts every `SourceOptions`
+field except `config`: `token`, `fetch`, `cache` (`MemoryCache` by default),
+`now`, `logger`, `tolerateErrors`, `previous`, `concurrency`, and `signal`. Pass
+`fixture: { transport, baseUrl }` from `createFixtureTransport` to run against
+recorded responses with no network.
+
+The same entry exports the layers: `GitHubClient`, `computeSnapshot`,
+`buildSiteRecord`, `diffSnapshots`, `renderSiteModule`, `siteDigest`,
+`MemoryCache`, `parseConfig`, `sha256Hex`, and the snapshot types.
+
 ## API
 
 | Member | Purpose |
@@ -70,6 +124,12 @@ await loom.close();                          // abort + drain
 | `loom.verifyWebhook(input, { secret })` | Verify a raw webhook (HMAC). |
 | `loom.receiver()` | Reusable signed-webhook receiver. |
 | `loom.close()` / `loom.drain()` | Abort in-flight work, release the lock. |
+
+Everything below the `Loom` class is also exported from the root entry:
+`GitHubClient`, `discoverRepositories`, `diffSnapshots`, `buildSiteRecord`,
+`renderSiteModule`, `SnapshotStore`, `WebhookReceiver`, `runSync`. The
+environment-free subset of those exports is available from
+`@sifr-dev/loom/browser`.
 
 Lower-level exports (all typed) let you use one layer only:
 `GitHubClient`, `discoverRepositories`, `diffSnapshots`, `buildSiteRecord`,
