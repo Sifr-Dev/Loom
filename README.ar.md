@@ -6,86 +6,18 @@
 
 [English](README.md) | **العربية**
 
-يحتاج Loom إلى Bun 1.1 أو أحدث. هو إطار TypeScript لمزامنة مستودعات GitHub
-العامة في لقطات حتمية معنونة بالمحتوى. يُصدر سجلًا ثابتًا لموقعك (JSON أو وحدةً
-مطبوعة الأنواع) ولا يُطلق إعادة بناء إلا عندما تتغيّر الحالة فعلًا. استخدمه كـ
-SDK أو عبر سطر الأوامر.
+يحوّل Loom مستودعات GitHub العامة إلى بيانات المشاريع التي يعرضها موقع
+شخصي. أشِر إليه بمالك أو بقائمة مستودعات صريحة؛ فيقرأ البيانات الوصفية واللغات
+والإصدارات ومقتطفات README والفروع وآخر التزام، ثم يشتق سجل `loom/site@1`
+واحدًا حتميًا. الحالة نفسها في GitHub تُنتج البايتات نفسها دائمًا، فيستطيع الموقع
+تخزين السجل ومقارنته بالنسخة المنشورة ولا ينشر إلا عند التغيير.
 
 [![CI](https://github.com/Sifr-Dev/Loom/actions/workflows/ci.yml/badge.svg)](https://github.com/Sifr-Dev/Loom/actions/workflows/ci.yml)
 [![Bun](https://img.shields.io/badge/Bun-1.4-black)](https://bun.sh)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.3.0-black)](CHANGELOG.md)
 
-موقع يعرض بطاقات المستودعات والإصدارات وأسطر آخر التزام أمامه خياران: أن
-يستعلم كل N دقيقة ويُعيد النشر بمؤقّت، أو أن يعرف بالضبط متى تغيّر السطح العام.
-Loom هو الخيار الثاني. يخزّن ما لاحظه، ويقارن الملاحظة الجديدة بالقديمة، ولا
-يُثبّت لقطة ولا يُطلق خطّافات النشر إلا حين تكون المقارنة غير فارغة.
-
 والاسم هو النول: تُسحَب خيوط عامة كثيرة إلى الداخل، ويخرج قماش واحد.
-
-## التثبيت
-
-يعمل Loom على Bun 1.1 أو أحدث. ثبّته من المصدر:
-
-```sh
-git clone https://github.com/Sifr-Dev/Loom.git
-cd Loom
-bun install
-```
-
-شغّل سطر الأوامر من مجلد الاستنساخ بالأمر `bun src/cli.ts <command>`. يكتب
-`bun run build` الحزم في `dist/`، ويشغّل `bun run verify` فحص الأنواع
-والاختبارات والبناء ومزامنة تجريبية دون اتصال. اسم الحزمة
-`@sifr-dev/loom` لنشر لاحق، ولست بحاجة إلى تثبيتها كاعتمادية لتشغيلها من
-المصدر.
-
-## البدء السريع
-
-دون اتصال، من ملف الاختبار المُسجَّل، بلا رمز وبلا شبكة:
-
-```bash
-bun install
-bun run demo:sync
-bun src/cli.ts diff --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
-bun src/cli.ts export --store .loom-demo --out site.json
-bun src/cli.ts verify --store .loom-demo
-bun src/cli.ts doctor --store .loom-demo
-```
-
-على جهازي:
-
-```console
-$ bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
-loom sync: created sha256:8aa70586ead8f545f40b88c1c50edfcda4684ba37cc2080da672a1fad0fd74ad (2 repos, 4 releases, 0 not-modified)
-  added   head:sifr-dev/loom
-  added   head:sifr-dev/stele
-  added   release:sifr-dev/loom@v0.1.0
-  added   release:sifr-dev/stele@v0.1.0
-  added   release:sifr-dev/stele@v0.2.0
-  added   release:sifr-dev/stele@v0.3.0-rc.1
-  added   repo:sifr-dev/loom
-  added   repo:sifr-dev/stele
-
-$ bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
-loom sync: unchanged sha256:8aa70586ead8f545f40b88c1c50edfcda4684ba37cc2080da672a1fad0fd74ad (2 repos, 4 releases, 8 not-modified)
-
-$ bun src/cli.ts verify --store .loom-demo
-loom verify: ok (1 objects, 20 checks)
-  ok   manifest-present — found
-  …
-  ok   store-version — store v1
-```
-
-قائمة الفحوص الكاملة وبقية أدلة التحقق في
-[docs/VERIFICATION.md](docs/VERIFICATION.md).
-
-مقابل GitHub:
-
-```bash
-export GITHUB_TOKEN=...          # optional; public reads work without it
-bun src/cli.ts sync --json
-bun src/cli.ts sync --dispatch    # fire configured triggers if the snapshot changed
-```
 
 ## ما يفعله
 
@@ -101,12 +33,12 @@ bun src/cli.ts sync --dispatch    # fire configured triggers if the snapshot cha
 - **لقطات معنونة بالمحتوى.** تُقنَّن الحمولة (مفاتيح مرتّبة، ومستودعات وإصدارات
   مرتّبة) وتُسمّى بـ SHA-256 الخاص بها. وتشغيلان يريان الحالة نفسها يُنتجان
   المعرّف نفسه، بايتًا ببايت.
-- **فروق بمعرّفات ثابتة.** الكيانات هي `repo:owner/name`، و`release:owner/name@tag`،
-  و`head:owner/name`. والفرق قائمة مرتّبة من أحداث `added` و`updated` و`removed`
-  مع أسماء الحقول المتغيّرة.
+- **فروق بمعرّفات ثابتة.** الكيانات هي `repo:owner/name`، و
+  `release:owner/name@tag`، و `head:owner/name`. والفرق قائمة مرتّبة من أحداث
+  `added` و `updated` و `removed` مع أسماء الحقول المتغيّرة.
 - **يصمد أمام إعادة التسمية.** يربط جدول أسماء بديلة معرّف المستودع القديم بمعرّفه
   الجديد، فتكون إعادة التسمية حدث `updated` واحدًا فيه `previousId`، لا حذفًا
-  وإضافة.
+  وإضافة. وإعادة تسمية الحساب تُعالَج بالطريقة نفسها عبر `ownerAliases`.
 - **يُصدر سجل الموقع.** يشتق `loom export` سجل `loom/site@1` حتميًا من لقطة، فلا
   يحتاج الموقع إلى عميل GitHub ولا إلى ملف تعريفي مكتوب بيد. انظر
   [docs/SITE_CONTRACT.md](docs/SITE_CONTRACT.md).
@@ -116,27 +48,283 @@ bun src/cli.ts sync --dispatch    # fire configured triggers if the snapshot cha
 - **يُسلسل خطّافات الويب.** يتحقّق `loom serve` من تواقيع HMAC، ويزيل تكرار
   معرّفات التسليم، ويشغّل المزامنات عبر طابور واحد محدود مع ضغط خلفي صريح `503`
   بدل تزامن غير محدود.
-- **يُطلق فقط عند التغيير.** خطّاف نشر Vercel، أو `repository_dispatch` في GitHub،
-  أو خطّاف ويب موقّع عام، مع وضع تجريبي يُظهر الخطة الدقيقة ولا يفتح مقبسًا أبدًا.
 
-## استخدامه كـ SDK
+## التثبيت
+
+يعمل Loom على Bun 1.1 أو أحدث. الحزمة جاهزة للنشر على npm لكنها ليست على السجل
+بعد، فثبّتها من المستودع:
+
+```sh
+git clone https://github.com/Sifr-Dev/Loom.git
+cd Loom
+bun install
+bun run build
+```
+
+من مشروع آخر، اعتمد على مجلد الاستنساخ أو على حزمة مضغوطة:
+
+```sh
+# اعتمد على مجلد الاستنساخ
+bun add ../Loom
+
+# أو اضغطها واعتمد على الملف
+(cd ../Loom && bun pm pack)
+bun add ../Loom/sifr-dev-loom-0.3.0.tgz
+```
+
+يكتب `bun run build` الملف `dist/index.js` (مدخل Bun و Node)، و `dist/browser.js`
+(مدخل البيانات الخالي من أي بيئة)، و `dist/cli.js`، وتعريفات الأنواع في
+`dist/types`. ويشغّل `bun run verify` فحص الأنواع والاختبارات والبناء ومزامنة
+تجريبية دون اتصال وإثبات الحتمية.
+
+## البدء السريع
+
+الملف `sync.ts`، خمسة أسطر، بلا رمز للقراءات العامة:
 
 ```ts
 import { Loom } from "@sifr-dev/loom";
-
-const loom = await Loom.open("loom.config.json", { token: process.env.GITHUB_TOKEN });
-loom.subscribe((event) => {
-  if (event.type === "sync") console.log(event.outcome.status, event.outcome.diff.summary);
-});
-const outcome = await loom.sync({ dispatch: true });
-const record = await loom.siteRecord();       // loom/site@1
-const module = await loom.siteModule();        // PROJECTS + enrich() مطبوعة الأنواع
+const loom = await Loom.open({ repos: ["Sifr-Dev/Loom"], store: ".loom" });
+const outcome = await loom.sync();
+console.log(outcome.status, outcome.snapshot.id);
 await loom.close();
 ```
 
-تُوثّق الإضافات (plugins) ودورة الحياة و`verifyWebhook` وصلاحيات PAT والفروق بين
-الاستقصاء وخطّافات الويب في [docs/SDK.md](docs/SDK.md). و`bun run examples/consumer.ts`
-مستهلك قابل للتشغيل.
+```console
+$ bun sync.ts
+created sha256:1e539bf4af57b419f56d1a7c521aaa6c7eb2dd751dde933cdf3d5d9866aaf006
+$ bun sync.ts
+unchanged sha256:1e539bf4af57b419f56d1a7c521aaa6c7eb2dd751dde933cdf3d5d9866aaf006
+```
+
+التشغيل الأول يثبّت لقطة؛ والثاني يقرأ GitHub بطلبات شرطية، ويرى الحالة نفسها،
+فلا يثبّت شيئًا. و `GITHUB_TOKEN=... bun sync.ts` يرفع حدّ 60 طلبًا في الساعة
+المخصّص للقراءات المجهولة؛ ولا يوسّع أبدًا ما يُخزَّن.
+
+وسطر الأوامر يفعل الشيء نفسه من مجلد الاستنساخ، دون اتصال، على ملف استجابات
+مُسجَّل:
+
+```bash
+bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
+bun src/cli.ts export --store .loom-demo --out site.json
+bun src/cli.ts verify --store .loom-demo
+```
+
+```console
+$ bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
+loom sync: created sha256:8aa70586ead8f545f40b88c1c50edfcda4684ba37cc2080da672a1fad0fd74ad (2 repos, 4 releases, 0 not-modified, 22ms)
+  added   head:sifr-dev/loom
+  added   head:sifr-dev/stele
+  added   release:sifr-dev/loom@v0.1.0
+  added   release:sifr-dev/stele@v0.1.0
+  added   release:sifr-dev/stele@v0.2.0
+  added   release:sifr-dev/stele@v0.3.0-rc.1
+  added   repo:sifr-dev/loom
+  added   repo:sifr-dev/stele
+
+$ bun src/cli.ts export --store .loom-demo --out site.json
+loom export: wrote site.json from sha256:8aa70586ead8f545f40b88c1c50edfcda4684ba37cc2080da672a1fad0fd74ad (sha256:f28846551d82d7357cae43572328b2d82c6681910a44c252b5ba5a033f36fee2)
+```
+
+## ماذا يحتوي سجل الموقع
+
+يكتب `loom export` JSON مقنَّنًا، فيه `snapshot` بمعرّف اللقطة، و `schema` بالقيمة
+`loom/site@1`. وللسجل سبعة مفاتيح عليا:
+
+```ts
+type SiteRecord = {
+  schema: "loom/site@1";
+  snapshot: string;              // "sha256:<64 hex>"، اللقطة المثبَّتة
+  complete: boolean;             // false عندما يخلو مستودع من البيانات ومن نسخة سابقة
+  projects: SiteProject[];       // مرتّبة بالمعرّف
+  aliases: { from: string; to: string }[];        // معرّف المستودع القديم -> الحالي
+  ownerAliases: { from: string; to: string }[];   // تسجيل الدخول القديم -> الحالي
+  errors: { repo: string; code: string; message: string; retained?: true }[];
+};
+```
+
+وكل مشروع يحمل البيانات الوصفية التي يعرضها GitHub مع النشاط الذي تحتاجه البطاقة،
+و `null` والمصفوفات الفارغة هي قيمة الغياب الصريحة:
+
+```ts
+type SiteProject = {
+  id: string;                    // "owner/name" بأحرف صغيرة، المفتاح الثابت
+  slug: string;                  // اسم صالح لعنوان URL
+  owner: string;
+  name: string;
+  fullName: string;              // كتابة GitHub الأصلية
+  description: string | null;
+  homepage: string | null;
+  topics: string[];              // مرتّبة
+  language: string | null;
+  languages: { name: string; bytes: number }[];  // تنازليًا بالبايتات، ثم بالاسم
+  license: string | null;        // معرّف SPDX
+  stars: number;
+  forks: number;
+  watchers: number;
+  openIssues: number;
+  archived: boolean;
+  fork: boolean;
+  defaultBranch: string;
+  htmlUrl: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+  pushedAt: string | null;
+  release: SiteRelease | null;   // أحدث إصدار غير مسوّدة
+  releases: SiteRelease[];       // الأحدث أولًا، غير المسوّدة فقط
+  head: SiteHead | null;         // آخر التزام على الفرع الافتراضي
+
+  // تظهر فقط عند تشغيل علم الجمع المطابق:
+  readme?: SiteReadme | null;    // path و sha و size و htmlUrl ومقتطف محدود
+  branches?: SiteBranch[];
+  commitComments?: SiteComment[];
+  issueComments?: SiteComment[];
+  workflows?: SiteWorkflow[];
+  ci?: SiteCi | null;
+};
+```
+
+أحد المشاريع من تصدير حقيقي، كما كُتب إلى القرص تمامًا:
+
+```json
+{
+  "id": "sifr-dev/stele",
+  "slug": "stele",
+  "owner": "Sifr-Dev",
+  "name": "Stele",
+  "fullName": "Sifr-Dev/Stele",
+  "description": "Docs-as-code static site builder with link, anchor, and contract checks",
+  "homepage": "https://sifr.is-a.dev/stele",
+  "topics": ["bun", "documentation", "static-site"],
+  "language": "TypeScript",
+  "languages": [{ "bytes": 184320, "name": "TypeScript" }, { "bytes": 9216, "name": "JavaScript" }],
+  "license": "MIT",
+  "stars": 41,
+  "forks": 8,
+  "watchers": 4,
+  "openIssues": 3,
+  "archived": false,
+  "fork": false,
+  "defaultBranch": "main",
+  "htmlUrl": "https://github.com/Sifr-Dev/Stele",
+  "createdAt": "2025-01-06T09:00:00Z",
+  "updatedAt": "2025-01-06T18:42:00Z",
+  "pushedAt": "2025-01-06T18:42:00Z",
+  "release": {
+    "tag": "v0.3.0-rc.1",
+    "name": "Stele 0.3.0 rc1",
+    "publishedAt": "2025-01-06T09:00:00Z",
+    "prerelease": true,
+    "url": "https://github.com/Sifr-Dev/Stele/releases/tag/v0.3.0-rc.1"
+  },
+  "releases": [
+    { "tag": "v0.3.0-rc.1", "name": "Stele 0.3.0 rc1", "publishedAt": "2025-01-06T09:00:00Z", "prerelease": true, "url": "https://github.com/Sifr-Dev/Stele/releases/tag/v0.3.0-rc.1" },
+    { "tag": "v0.2.0", "name": "Stele 0.2.0", "publishedAt": "2025-01-06T10:00:00Z", "prerelease": false, "url": "https://github.com/Sifr-Dev/Stele/releases/tag/v0.2.0" },
+    { "tag": "v0.1.0", "name": "Stele 0.1.0", "publishedAt": "2025-01-06T16:30:00Z", "prerelease": false, "url": "https://github.com/Sifr-Dev/Stele/releases/tag/v0.1.0" }
+  ],
+  "head": {
+    "sha": "423548f2a1c4c9d0e5b6a7f8091a2b3c4d5e6f70",
+    "shortSha": "423548f2a1c4",
+    "message": "docs: describe Stele as a Bun program rather than a binary",
+    "author": "Mohamed Salahy",
+    "committedAt": "2025-01-06T18:41:00Z",
+    "url": "https://github.com/Sifr-Dev/Stele/commit/423548f2a1c4c9d0e5b6a7f8091a2b3c4d5e6f70"
+  }
+}
+```
+
+القوائم مرتّبة سلفًا: المشاريع بالمعرّف، والإصدارات بالأحدث أولًا، والمواضيع
+أبجديًا. ولا يرتّب الموقع شيئًا. وتظهر `readme` و `branches` و `commitComments`
+و `issueComments` و `workflows` و `ci` فقط عندما يشغّلها `collect`. ومخطط JSON
+المنشور في [`schema/site@1.json`](schema/site@1.json)، والاختبارات تتحقق من
+تصدير حقيقي مطابقته.
+
+والإثراء عمل الموقع: العنوان القصير والتصنيف والسرد وبقية الحقول المكتوبة بيد
+تبقى في مستودع الموقع وتُدمج بالـ `project.id`. والمستودع المكتشَف حديثًا يعرض
+بطاقة عامة في التصدير التالي دون تعديل مصدر الموقع.
+
+## استخدامه كوحدة داخل موقع
+
+`@sifr-dev/loom/browser` هو النصف الخالي من أي بيئة في الحزمة. لا يحتوي رسم
+وحداته على أي وحدة `node:` ولا على متغيّر Bun عام ولا على `Buffer` أو `process`،
+لذا يعمل الاستيراد نفسه في صفحة وعامل (worker) ودالة طرفية وفي Bun و Node. يقرأ
+الحالة العامة عبر `fetch` ويشتق السجل في الذاكرة:
+
+```ts
+import { collectSite } from "@sifr-dev/loom/browser";
+const record = await collectSite({ repos: ["Sifr-Dev/Loom"], releases: 3 });
+console.log(record.projects.map((p) => p.id), record.projects[0]?.stars);
+```
+
+```console
+$ bun site.ts
+[ "sifr-dev/loom" ] 0
+```
+
+ويُصدّر المدخل نفسه `GitHubClient` و `computeSnapshot` و `diffSnapshots` و
+`buildSiteRecord` و `renderSiteModule` و `siteDigest` و `MemoryCache` وناقل ملف
+الاستجابات، فيستطيع الموقع استخدام طبقة واحدة بدل النداء الكامل. مرّر `token` لرفع حدّ المعدّل، و `fetch` لتوجيه الطلبات عبر وسيط.
+
+والموقع المنشور يقرأ عادةً السجل الذي نشرته CI مسبقًا ويستورد الأنواع فقط:
+
+```ts
+import type { SiteRecord } from "@sifr-dev/loom/browser";
+
+const record = (await (await fetch("/data/site.json")).json()) as SiteRecord;
+if (record.schema !== "loom/site@1") throw new Error(`unsupported ${record.schema}`);
+if (!record.complete) throw new Error("refusing to render an incomplete record");
+const active = record.projects.filter((project) => !project.archived);
+```
+
+ولموقع TypeScript، يكتب الأمر
+`loom export --format ts --package none --out projects.ts` وحدة مكتفية بذاتها فيها
+`PROJECTS` و `CURATED` و `SNAPSHOT` و `enrich()`، فلا يحتاج الموقع إلى تثبيت
+الحزمة وقت البناء. والملف المولَّد يستخدم السجل نفسه، و `loom export --check`
+يخرج بالرمز `7` عندما يصبح قديمًا.
+
+وللحزمة ثلاثة مداخل:
+
+| المحدِّد | بيئة التشغيل | المحتوى |
+| --- | --- | --- |
+| `@sifr-dev/loom` | Bun أو Node | `Loom` و `runSync` و `SnapshotStore` وخطّافات الويب والخطّافات والمقاييس |
+| `@sifr-dev/loom/browser` | أي بيئة | الأنواع والعميل والذواكر والفرق وسجل الموقع ومولّد الوحدة |
+| `@sifr-dev/loom/schema/site@1.json` | أي بيئة | مخطط JSON للسجل |
+
+ويعمل المدخل الجذري والمخزن أيضًا في Node 20 أو أحدث؛ أما قراءة ملف الإعداد عبر
+`Loom.open("loom.config.json")` وأمر `serve` فتستخدمان واجهات Bun، فمرّر كائن
+إعداد إلى `Loom.open` في Node وشغّل مستقبل HTTP على Bun.
+
+و `examples/portfolio-sync` مستهلك قابل للتشغيل يعتمد على الحزمة المبنية باسمها.
+وواجهة API الكاملة في [docs/SDK.md](docs/SDK.md).
+
+## ما لا يفعله
+
+- **لا نشر على npm بعد.** الحزمة تُبنى وتُضغط وتُثبَّت بنجاح؛ والنشر خطوة إصدار
+  منفصلة برمز سجل.
+- **استعلام دوري، لا بثّ.** لا يملك GitHub قناة دفع للبيانات الوصفية للمستودعات؛
+  ويستخدم `watch` طلبات شرطية، لكن التشغيل يكلّف طلبًا لكل نقطة نهاية مُهيَّأة.
+  واستجابات `304` لا تستهلك حدّ المعدّل.
+- **لا GitHub App ولا OAuth.** المصادقة رمز حامل من البيئة. والقراءات العامة تعمل
+  مجهولةً بحدّ 60 طلبًا في الساعة.
+- **لا مستودعات خاصة.** أي استجابة خاصة أو داخلية تُرفض بالسياسة قبل تخزينها.
+- **عملية واحدة تملك المخزن.** قفل `loom.lock` يرفض كاتبًا ثانيًا (الخروج 8)،
+  ويُستولى على قفل قديم بعد عشر دقائق. والقفل محلي على المضيف، لا موزَّع.
+- **تسليم الخطّافات مرة واحدة على الأقل.** صندوق الصادر وترويسة
+  `X-Loom-Delivery: <snapshot>` يجعلان إعادة المحاولة خاملة؛ ولا يُدَّعى "مرة
+  واحدة بالضبط" عبر انقطاع شبكة اعتباطي.
+- **مزامنة كاملة لكل خطّاف.** الدفع يُطلق مزامنة كل مستودع مُهيَّأ، لا المستودع
+  المدفوع فقط.
+- **الإصدارات محدودة بالإعداد.** `releases` يسقف المداخل المُصدَّرة عند 100.
+- **الأسماء البديلة يدوية للمستودعات.** يجب إضافة إعادة تسمية المستودع إلى
+  `aliases`؛ ولا تُتبَع بيانات إعادة التوجيه من GitHub تلقائيًا. والاكتشاف محدود
+  بالمالك، فالمستودع المنقول إلى مالك آخر يحتاج مدخلًا صريحًا أو مالك اكتشاف
+  مضافًا.
+- **فحص الأسرار قائم على الأنماط.** يلتقط أشكال GitHub و Slack و OpenAI و AWS
+  و JWT والمفاتيح الخاصة وخطّافات Vercel، ويرفض تخزينها. وهو حاجز، لا ضمان.
+- **اللقطات غير موقَّعة.** هي معنونة بالمحتوى، لا منسوبة. وفحوص السلامة تكشف
+  التلف، لا كاتبًا خبيثًا.
+- **مدخل المتصفح لا يحفظ شيئًا.** يقرأ ويشتق فقط. المخزن وخطّافات الويب
+  والخطّافات وسطر الأوامر تحتاج Bun؛ والمتصفح يُبقي السجل في الذاكرة أو في
+  التخزين الذي يستخدمه الموقع أصلًا.
 
 ## الأوامر
 
@@ -145,15 +333,15 @@ await loom.close();
 | `loom sync` | يجلب، ويقارن بـ HEAD، ويثبّت عند التغيير فقط، ويُطلق الخطّافات اختياريًا | 0، 1، 6 جزئي، 8 مشغول |
 | `loom watch` | يكرّر `sync` على فترة زمنية بطلبات شرطية | 0، 1، 6 |
 | `loom serve` | مستقبل خطّافات ويب؛ يتحقّق، ويصفّ، ويزامن، ويُطلق، ويُصرّف عند الإشارة | 0 عند إيقاف نظيف |
-| `loom export` | يُصدر `loom/site@1` كـ JSON أو وحدةً مطبوعة الأنواع (`--format ts`)؛ `--check` يحكم إعادة النشر | 0، 7 قديم |
+| `loom export` | يُصدر `loom/site@1` كـ JSON أو وحدةً مطبوعة الأنواع (`--format ts`)؛ و `--check` يحكم إعادة النشر | 0، 7 قديم |
 | `loom diff` | يقارن `--from` (الافتراضي `HEAD`) مع `--to` (الافتراضي `remote`) | 0 متغيّر، 7 بلا تغيير |
 | `loom verify` | يعيد تجزئة كل blob، ويعيد فحص البيان والترتيب، ويفحص بحثًا عن أسرار | 0، 3 عند الفشل |
 | `loom snapshot` | يقرأ المصدر ويطبع اللقطة أو يكتبها دون تثبيت | 0 |
-| `loom doctor` | تشخيص دون شبكة للإعداد والمخزن والذاكرة والأسرار والخطّافات؛ `--fix` يستعيد | 0، 3 عند فشل فحص |
+| `loom doctor` | تشخيص دون شبكة للإعداد والمخزن والذاكرة والأسرار والخطّافات؛ و `--fix` يستعيد | 0، 3 عند فشل فحص |
 | `loom migrate` | يرقّي مخطط المخزن على القرص | 0، 2 مخطط غير مدعوم |
 
-الرايات العامة: `--help` و`--version`. وكل أمر يقبل `--config <path>` و
-`--store <path>` و`--fixture <dir>` و`--json` حيث ينطبق. وتقبل أوامر البيانات
+الرايات العامة: `--help` و `--version`. وكل أمر يقبل `--config <path>` و
+`--store <path>` و `--fixture <dir>` و `--json` حيث ينطبق. وتقبل أوامر البيانات
 `--log-format text|json`. والرايات المجهولة والمعاملات الموضعية الإضافية أخطاء
 استخدام (الخروج 2)، ولا تُتجاهَل صامتةً أبدًا.
 
@@ -203,14 +391,14 @@ await loom.close();
 
 يجب أن تكون مدخلات `repos` بصيغة `owner/name`؛ ويُرفض `..` والشرطات المائلة
 الإضافية ومحارف التحكّم. ويجب أن يبقى `store` داخل المشروع. والأسماء البديلة غير
-حسّاسة لحالة الأحرف، وتُتبَع السلاسل مع حماية من الدوران.
+حسّاسة لحالة الأحرف، وتُتبَع السلاسل مع حماية من الدوران. و `branches` قائمة
+سماح لدفعات خطّافات الويب؛ ويُقرأ الرأس دائمًا من الفرع الافتراضي في GitHub، فلا
+يفوت مستودع فرعه `master`.
 
 `discovery.owners` يجعل المستودعات العامة الجديدة تظهر دون تعديل إعداد Loom أو
 مصدر الموقع، وفق سياسة تضمين واستبعاد حتمية. ويُبقي `ownerAliases` إعادة تسمية
-الحساب قانونية: يُعاد كتابة تسجيل الدخول القديم إلى الحالي قبل كل طلب. وتعمل
-القراءات العامة مجهولةً بحدّ 60 طلبًا في الساعة؛ والرمز في `GITHUB_TOKEN` يرفع
-الحدّ ولا يوسّع ما يُخزَّن. و`collect` اختياري ومحدود، فلا يستطيع مستودع كثير
-النشاط أن ينفخ اللقطة بلا حدّ.
+الحساب قانونية: يُعاد كتابة تسجيل الدخول القديم إلى الحالي قبل كل طلب.
+و `collect` اختياري ومحدود، فلا يستطيع مستودع كثير النشاط أن ينفخ اللقطة بلا حدّ.
 
 كل مفتاح، وقواعد الأسماء البديلة والاكتشاف، وحدود الخصوصية، وحدود الجمع،
 ونطاقات المصادقة موثّقة في [docs/CONFIGURATION.md](docs/CONFIGURATION.md). وعقد
@@ -241,15 +429,17 @@ await loom.close();
 المحتوى دالة على الحالة الملاحَظة وحدها. ويعيش `createdAt` في البيان ويُستثنى من
 البصمة عمدًا.
 
-## البنية
+## كيف يعمل
 
 ```text
 src/
-  index.ts                   public SDK entry point (typed exports)
+  index.ts                   public entry (typed exports, Bun and Node)
+  browser.ts                 environment-free entry: client, diff, site record
   sdk.ts                     Loom class: sync, plugins, events, webhook, lifecycle
   cli.ts, args.ts            command dispatch and strict flag parsing
   config.ts                  schema validation, defaults, alias table, collect policy
-  canonical.ts, digest.ts    canonical JSON + sha256 content addresses
+  canonical.ts, digest.ts    canonical JSON and content addresses
+  sha256.ts                  dependency-free SHA-256 for every runtime
   concurrency.ts             ordered bounded fan-out with cancellation
   secrets.ts                 credential-pattern scanner, log redaction
   log.ts, metrics.ts         structured logs; Prometheus counters/gauges
@@ -257,12 +447,13 @@ src/
   site.ts                    deterministic loom/site@1 consumer record
   site-module.ts             typed PROJECTS/CURATED module + enrich()
   migrate.ts                 on-disk schema migration
+  compute.ts                 read, normalise, and address a snapshot without a store
   github/
     client.ts                conditional GETs, Link pagination, jittered retry, rate budget
     discovery.ts             paginated public-owner discovery + include/exclude policy
     guard.ts                 public-repo-only assertion
     collect.ts               bounded repo collection, retention on failure
-    cache.ts, fixture.ts     ETag store with recovery; recorded-response transport
+    cache.ts                 ETag store with recovery; memory-cache.ts is the pure one
   snapshot.ts, entities.ts   normalisation, stable ids, fingerprints
   diff.ts                    added / updated / removed / renamed events
   store.ts                   content-addressed blobs, manifest, outbox, lock, verify
@@ -275,22 +466,16 @@ src/
   serve-handler.ts           /healthz, /readyz, /state, /metrics, POST webhook
 ```
 
-تدفّق البيانات: `GitHubClient` (شرطي، مُخزَّن) → `collectSnapshot` →
-`normalizeSnapshot` → `digestOf` → `SnapshotStore.put` → `diffSnapshots` →
-`SnapshotStore.commit` → صندوق الصادر → `dispatchTriggers` → تفريغ الصندوق.
+تدفّق البيانات: `GitHubClient` (شرطي، مُخزَّن) -> `collectSnapshot` ->
+`normalizeSnapshot` -> `digestOf` -> `SnapshotStore.put` -> `diffSnapshots` ->
+`SnapshotStore.commit` -> صندوق الصادر -> `dispatchTriggers` -> تفريغ الصندوق.
 ويشتق `buildSiteRecord` سجل `loom/site@1` من اللقطة المثبَّتة.
 
-## نموذج الأحداث
-
-| معرّف الكيان | ما تغطّيه البصمة |
-| --- | --- |
-| `repo:owner/name` | البيانات الوصفية، والمواضيع، واللغات، والترخيص، والعدّادات، والأرشفة، والفرع الافتراضي، والطوابع الزمنية |
-| `release:owner/name@tag` | الوسم، والاسم، ووقت النشر، وعلم الإصدار المبدئي، والـ URL |
-| `head:owner/name` | SHA، والرسالة، والمؤلف، وتاريخ الالتزام |
-
-تسرد أحداث `updated` الحقول العليا المتغيّرة. وتُنتج إعادة التسمية
-`kind: "updated"` و`previousId`، ومدخلًا في `renames`؛ وتحتفظ معرّفات الإصدارات
-بوسمها بينما يُعاد كتابة جزء المستودع. والأحداث مرتّبة بالمعرّف والنوع، فيطبع
+معرّفات الأحداث: `repo:owner/name` يغطّي البيانات الوصفية والمواضيع واللغات
+والترخيص والعدّادات والأرشفة والفرع الافتراضي والطوابع الزمنية؛
+و `release:owner/name@tag` يغطّي الوسم والاسم ووقت النشر وعلم الإصدار المبدئي
+والـ URL؛ و `head:owner/name` يغطّي SHA والرسالة والمؤلف وتاريخ الالتزام. وتسرد
+أحداث `updated` الحقول العليا المتغيّرة. والأحداث مرتّبة بالمعرّف والنوع، فيطبع
 تشغيلان على الزوج نفسه من اللقطات مخرجات متطابقة.
 
 ## خطّافات الويب
@@ -303,28 +488,22 @@ src/
 | `GET /readyz` | 503 أثناء التصريف أو عندما يتعذّر قراءة المخزن |
 | `GET /state` | البيان، أو `null` قبل أول مزامنة |
 | `GET /metrics` | عدّادات ومقاييس Prometheus للـ HTTP والمزامنة والخطّافات والطابور |
-| `POST /webhook` | خطّاف ويب GitHub: تحقّق → إزالة تكرار → إدراج في الطابور → مزامنة تسلسلية → إطلاق |
+| `POST /webhook` | خطّاف ويب GitHub: تحقّق -> إزالة تكرار -> إدراج في الطابور -> مزامنة تسلسلية -> إطلاق |
 
 أحداث النشر ذات الصلة: `push` إلى فرع مُراقَب أو الفرع الافتراضي للمستودع،
-و`repository_dispatch`، و`release` (`published`/`released`/`prereleased`)،
-و`repository` (`renamed`/`deleted`/`archived`/`unarchived`). ويُقرّ `ping` دون
-مزامنة. أما دفع الوسوم، والفروع الأخرى، و`workflow_run`، وتحريرات الإصدارات فتُقرّ
+و `repository_dispatch`، و `release` (`published`/`released`/`prereleased`)،
+و `repository` (`renamed`/`deleted`/`archived`/`unarchived`). ويُقرّ `ping` دون
+مزامنة. أما دفع الوسوم، والفروع الأخرى، و `workflow_run`، وتحريرات الإصدارات فتُقرّ
 وتُتجاهل.
-
-تسير المزامنات عبر طابور واحد. التسليم المكرّر أثناء انتظاره يُجاب بـ
-`202 duplicate`؛ والطابور الممتلئ يُجاب بـ `503` مع `Retry-After: 5`.
-وSIGTERM/SIGINT يوقفان قبول العمل، ويُصرّفان المهام المقبولة خلال
-`shutdownTimeoutSeconds`، ثم يُغلقان المستمع.
 
 خصائص الأمان، المُختبَرة:
 
 - `X-Hub-Signature-256` هو HMAC على **البايتات الخام**؛ ويجب أن تكون خوارزمية
   الترويسة `sha256`، وأن يكون الملخّص 64 محرفًا سادسيًا، والمقارنة زمن ثابت.
-- لا يُثبَّت معرّف تسليم إلا **بعد** نجاح المزامنة. فالمزامنة الفاشلة يمكن أن
-  يعيدها GitHub؛ والناجحة لا يمكن إعادة تشغيلها.
+- لا يُثبَّت معرّف تسليم إلا بعد نجاح المزامنة، فالمزامنة الفاشلة يمكن أن يعيدها
+  GitHub؛ والناجحة لا يمكن إعادة تشغيلها.
 - وضع `signed-timestamp` يوقّع `<unix-seconds>.<body>` ويرفض الطلبات خارج
-  `toleranceSeconds`، فينتهي صلاحية الطلب الملتقَط. وتجزئة الجسم نفسها داخل
-  النافذة تُعدّ تكرارًا.
+  `toleranceSeconds`.
 - يُحدَّد حجم الجسم قبل التحقق؛ ويجب أن يكون JSON كائنًا؛ وأسماء المستودعات يجب
   أن تكون `owner/name`؛ والمستودعات غير المُراقَبة تُتجاهل.
 
@@ -343,61 +522,26 @@ $ curl -s localhost:8787/healthz
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 224 اختبارًا، 23 ملفًا
-bun run build          # bundles src/cli.ts to dist/cli.js
+bun test               # 244 اختبارًا، 27 ملفًا
+bun run build          # dist/index.js، dist/browser.js، dist/cli.js، dist/types
 bun run demo:determinism
-bun run bench          # conditional-request and deploy measurements
-bun run verify         # all of the above plus a fixture sync
+bun run verify         # كل ما سبق مع مزامنة تجريبية
 ```
 
 الحتمية على جهازي:
 
 ```console
 $ bun run demo:determinism
-loom determinism: ok — sha256:8aa70586ead8f545f40b88c1c50edfcda4684ba37cc2080da672a1fad0fd74ad (2 repos, 4 releases)
+loom determinism: ok sha256:8aa70586ead8f545f40b88c1c50edfcda4684ba37cc2080da672a1fad0fd74ad (2 repos, 4 releases)
   store A: created, then unchanged (8 conditional 304s)
   store B: created independently, 1 identical objects in 1 prefix dir(s)
   verify: A 20 checks ok, B 20 checks ok
 ```
 
-قائمة تغطية الاختبارات، ومخرجات القياس، وتشغيل الاكتشاف الحيّ في
-[docs/VERIFICATION.md](docs/VERIFICATION.md).
-
-## القيود
-
-حدود التنفيذ الحالي:
-
-- **استعلام دوري، لا بثّ.** لا يملك GitHub قناة دفع للبيانات الوصفية للمستودعات؛
-  ويستخدم `watch` طلبات شرطية، لكن التشغيل يكلّف طلبًا لكل نقطة نهاية مُهيَّأة.
-  واستجابات `304` لا تستهلك حدّ المعدّل.
-- **لا GitHub App / OAuth.** المصادقة رمز حامل من البيئة. والقراءات العامة تعمل
-  مجهولةً بحدّ 60 طلبًا في الساعة.
-- **عملية واحدة تملك المخزن.** قفل `loom.lock` يرفض كاتبًا ثانيًا (الخروج 8)،
-  ويُستولى على قفل قديم بعد عشر دقائق. والقفل محلي على المضيف، لا موزَّع.
-- **تسليم الخطّافات مرة واحدة على الأقل.** صندوق الصادر وترويسة
-  `X-Loom-Delivery: <snapshot>` يجعلان إعادة المحاولة خاملة؛ ولا يُدَّعى "مرة
-  واحدة بالضبط" عبر انقطاع شبكة اعتباطي.
-- **مزامنة كاملة لكل خطّاف.** الدفع يُطلق مزامنة كل مستودع مُهيَّأ، لا المستودع
-  المدفوع فقط. وهذا صحيح لكنه ليس أدنى حدّ.
-- **الإصدارات محدودة بالإعداد.** `releases` يسقف المداخل المُصدَّرة عند 100؛
-  ويُتبع الترقيم حتى العدد المطلوب فقط.
-- **الأسماء البديلة يدوية.** يجب إضافة إعادات تسمية المستودعات إلى `aliases`؛ ولا
-  تُتبَع بيانات إعادة التوجيه من GitHub تلقائيًا. والاكتشاف محدود بالمالك:
-  المستودع المنقول إلى مالك آخر يحتاج مدخلًا صريحًا أو مالك اكتشاف مضافًا.
-- **فحص الأسرار قائم على الأنماط.** يلتقط أشكال GitHub وSlack وOpenAI وAWS وJWT
-  والمفاتيح الخاصة وخطّافات Vercel، ويرفض تخزينها. وهو حاجز، لا ضمان.
-- **اللقطات غير موقَّعة.** هي معنونة بالمحتوى، لا منسوبة. وفحوص السلامة تكشف
-  التلف، لا كاتبًا خبيثًا.
-- **`verify` يتطلّب لقطة مثبَّتة.** المخزن الفارغ يُفشل `manifest-present` بحكم
-  التصميم؛ و"لا شيء للتحقق" ليس "مُتحقَّقًا".
-- **نقل ملف الاختبار نموذج.** يعيد تشغيل استجابات GitHub المُسجَّلة بدلالات ETag؛
-  ولا يستطيع إنتاج كل حالة حافة في GitHub.
-- **لا يُدَّعى نقع طويل المدة.** اختبار النقع يغطّي 50 دورة؛ والنقع لساعات أو
-  أيام والتجاوز متعدّد المضيفين عمل تشغيلي متبقٍّ.
-
-التفاصيل التشغيلية وخطوات الاستعادة والمقاييس في
-[docs/OPERATIONS.md](docs/OPERATIONS.md)، وعقد تكامل الموقع في
-[docs/SITE_CONTRACT.md](docs/SITE_CONTRACT.md).
+ويغطّي الاختبار عقد الموقع، والتحقق من المخطط، وبناء مدخل البيانات للمتصفح،
+وسلامة اللقطة والمخزن، وحالات fuzz، ونقعًا من 50 دورة. وقائمة التغطية وأرقام
+المزامنة المقيسة في [docs/VERIFICATION.md](docs/VERIFICATION.md)، والتفاصيل
+التشغيلية وخطوات الاستعادة في [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## الترخيص
 

@@ -4,8 +4,8 @@ Run from a checkout after `bun install`:
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 224 tests, 23 files
-bun run build          # bundles src/cli.ts to dist/cli.js
+bun test               # 244 tests, 27 files
+bun run build          # dist/index.js, dist/browser.js, dist/cli.js, dist/types
 bun run demo:determinism
 bun run bench          # conditional-request and deploy measurements
 bun run verify         # all of the above plus a fixture sync
@@ -51,7 +51,7 @@ loom verify: ok (1 objects, 20 checks)
 
 ```console
 $ bun run demo:determinism
-loom determinism: ok — sha256:8aa70586ead8f545f40b88c1c50edfcda4684ba37cc2080da672a1fad0fd74ad (2 repos, 4 releases)
+loom determinism: ok sha256:8aa70586ead8f545f40b88c1c50edfcda4684ba37cc2080da672a1fad0fd74ad (2 repos, 4 releases)
   store A: created, then unchanged (8 conditional 304s)
   store B: created independently, 1 identical objects in 1 prefix dir(s)
   verify: A 20 checks ok, B 20 checks ok
@@ -73,21 +73,23 @@ trigger dry-run without network, trigger signing and redaction, queue
 ordering/dedupe/backpressure, outbox crash recovery, cache/webhook/outbox
 quarantine, lock contention, migration, doctor, and export determinism.
 
-It also runs a 25-seed order fuzz, a 50-cycle soak, and the CLI exit codes.
+It also validates real exports against `schema/site@1.json`, builds the browser
+entry for a browser target and scans its module graph for environment-specific
+APIs, runs a 25-seed order fuzz, a 50-cycle soak, and the CLI exit codes.
 
 ## Measured evidence
 
 ```console
 $ bun run bench
 {"schema":"loom/bench@1","cycles":100,
- "cold":{"ms":39.65,"status":"created","requests":8,"notModified":0},
- "warm":{"totalMs":138.42,"perPollMs":1.38,"requests":800,"notModified":800,
-          "commits":0,"triggerCalls":1,"conditionalHitRate":1}}
+ "cold":{"ms":27.84,"status":"created","requests":8,"notModified":0},
+ "warm":{"totalMs":96.29,"perPollMs":0.96,"requests":800,"notModified":800,
+          "commits":0,"triggerCalls":1,"conditionalHitRate":1},
+ "maxRssKb":77112}
 ```
 
 100 unchanged polls: 800/800 conditional `304`s, 0 commits, 0 extra deploy
-triggers, about 1.4 ms per warm poll (0.6 to 1.4 ms across runs) in the fixture
-harness.
+triggers, under 1 ms per warm poll in the fixture harness.
 
 Live discovery on 2025-01-06 selected 40 public repositories and made 164 cold
 requests; the immediate second poll returned 164/164 `304`s with no commit.
