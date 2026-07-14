@@ -5,48 +5,19 @@
   "description": "Deterministic project data emitted by `loom export`. Additive optional fields are allowed within @1; removals or meaning changes require @2.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "schema",
-    "snapshot",
-    "complete",
-    "projects",
-    "aliases",
-    "errors"
-  ],
+  "required": ["schema", "snapshot", "complete", "projects", "aliases", "errors"],
   "properties": {
-    "schema": {
-      "const": "loom/site@1"
-    },
-    "snapshot": {
-      "type": "string",
-      "pattern": "^sha256:[0-9a-f]{64}$"
-    },
-    "complete": {
-      "type": "boolean"
-    },
-    "projects": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/project"
-      }
-    },
+    "schema": { "const": "loom/site@1" },
+    "snapshot": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "complete": { "type": "boolean" },
+    "projects": { "type": "array", "items": { "$ref": "#/$defs/project" } },
     "aliases": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "from",
-          "to"
-        ],
-        "properties": {
-          "from": {
-            "type": "string"
-          },
-          "to": {
-            "type": "string"
-          }
-        }
+        "required": ["from", "to"],
+        "properties": { "from": { "type": "string" }, "to": { "type": "string" } }
       }
     },
     "ownerAliases": {
@@ -55,540 +26,162 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "from",
-          "to"
-        ],
-        "properties": {
-          "from": {
-            "type": "string"
-          },
-          "to": {
-            "type": "string"
-          }
-        }
+        "required": ["from", "to"],
+        "properties": { "from": { "type": "string" }, "to": { "type": "string" } }
       }
     },
-    "errors": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/error"
-      }
-    }
+    "errors": { "type": "array", "items": { "$ref": "#/$defs/error" } }
   },
   "$defs": {
     "release": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "tag",
-        "name",
-        "publishedAt",
-        "prerelease",
-        "url"
-      ],
+      "required": ["tag", "name", "publishedAt", "prerelease", "url"],
       "properties": {
-        "tag": {
-          "type": "string"
-        },
-        "name": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "publishedAt": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "prerelease": {
-          "type": "boolean"
-        },
-        "url": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
+        "tag": { "type": "string" },
+        "name": { "type": ["string", "null"] },
+        "publishedAt": { "type": ["string", "null"] },
+        "prerelease": { "type": "boolean" },
+        "url": { "type": ["string", "null"] }
       }
     },
     "head": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "sha",
-        "shortSha",
-        "message",
-        "author",
-        "committedAt",
-        "url"
-      ],
+      "required": ["sha", "shortSha", "message", "author", "committedAt", "url"],
       "properties": {
-        "sha": {
-          "type": "string"
-        },
-        "shortSha": {
-          "type": "string"
-        },
-        "message": {
-          "type": "string"
-        },
-        "author": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "committedAt": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "url": {
-          "type": "string"
-        }
+        "sha": { "type": "string" },
+        "shortSha": { "type": "string" },
+        "message": { "type": "string" },
+        "author": { "type": ["string", "null"] },
+        "committedAt": { "type": ["string", "null"] },
+        "url": { "type": "string" }
       }
     },
     "readme": {
-      "type": [
-        "object",
-        "null"
-      ],
+      "type": ["object", "null"],
       "additionalProperties": false,
-      "required": [
-        "path",
-        "sha",
-        "size",
-        "htmlUrl",
-        "downloadUrl",
-        "excerpt"
-      ],
+      "required": ["path", "sha", "size", "htmlUrl", "downloadUrl", "excerpt"],
       "properties": {
-        "path": {
-          "type": "string"
-        },
-        "sha": {
-          "type": "string"
-        },
-        "size": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "htmlUrl": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "downloadUrl": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "excerpt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "maxLength": 20000
-        }
+        "path": { "type": "string" },
+        "sha": { "type": "string" },
+        "size": { "type": "integer", "minimum": 0 },
+        "htmlUrl": { "type": ["string", "null"] },
+        "downloadUrl": { "type": ["string", "null"] },
+        "excerpt": { "type": ["string", "null"], "maxLength": 20000 }
       }
     },
     "branch": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "name",
-        "sha",
-        "shortSha",
-        "protected",
-        "default"
-      ],
+      "required": ["name", "sha", "shortSha", "protected", "default"],
       "properties": {
-        "name": {
-          "type": "string"
-        },
-        "sha": {
-          "type": "string"
-        },
-        "shortSha": {
-          "type": "string"
-        },
-        "protected": {
-          "type": "boolean"
-        },
-        "default": {
-          "type": "boolean"
-        }
+        "name": { "type": "string" },
+        "sha": { "type": "string" },
+        "shortSha": { "type": "string" },
+        "protected": { "type": "boolean" },
+        "default": { "type": "boolean" }
       }
     },
     "comment": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "body",
-        "author",
-        "createdAt",
-        "url"
-      ],
+      "required": ["id", "body", "author", "createdAt", "url"],
       "properties": {
-        "id": {
-          "type": [
-            "integer",
-            "string"
-          ]
-        },
-        "body": {
-          "type": "string"
-        },
-        "author": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "createdAt": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "url": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
+        "id": { "type": ["integer", "string"] },
+        "body": { "type": "string" },
+        "author": { "type": ["string", "null"] },
+        "createdAt": { "type": ["string", "null"] },
+        "url": { "type": ["string", "null"] }
       }
     },
     "workflow": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "name",
-        "path",
-        "state"
-      ],
+      "required": ["id", "name", "path", "state"],
       "properties": {
-        "id": {
-          "type": [
-            "integer",
-            "string"
-          ]
-        },
-        "name": {
-          "type": "string"
-        },
-        "path": {
-          "type": "string"
-        },
-        "state": {
-          "type": "string"
-        }
+        "id": { "type": ["integer", "string"] },
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "state": { "type": "string" }
       }
     },
     "ci": {
-      "type": [
-        "object",
-        "null"
-      ],
+      "type": ["object", "null"],
       "additionalProperties": false,
-      "required": [
-        "workflow",
-        "runId",
-        "status",
-        "conclusion",
-        "branch",
-        "sha",
-        "shortSha",
-        "url",
-        "updatedAt"
-      ],
+      "required": ["workflow", "runId", "status", "conclusion", "branch", "sha", "shortSha", "url", "updatedAt"],
       "properties": {
-        "workflow": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "runId": {
-          "type": [
-            "integer",
-            "string"
-          ]
-        },
-        "status": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "conclusion": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "branch": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "sha": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "shortSha": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "url": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "updatedAt": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
+        "workflow": { "type": ["string", "null"] },
+        "runId": { "type": ["integer", "string"] },
+        "status": { "type": ["string", "null"] },
+        "conclusion": { "type": ["string", "null"] },
+        "branch": { "type": ["string", "null"] },
+        "sha": { "type": ["string", "null"] },
+        "shortSha": { "type": ["string", "null"] },
+        "url": { "type": ["string", "null"] },
+        "updatedAt": { "type": ["string", "null"] }
       }
     },
     "project": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "id",
-        "slug",
-        "owner",
-        "name",
-        "fullName",
-        "description",
-        "homepage",
-        "topics",
-        "language",
-        "languages",
-        "license",
-        "stars",
-        "forks",
-        "watchers",
-        "openIssues",
-        "archived",
-        "fork",
-        "defaultBranch",
-        "htmlUrl",
-        "createdAt",
-        "updatedAt",
-        "pushedAt",
-        "release",
-        "releases",
-        "head"
+        "id", "slug", "owner", "name", "fullName", "description", "homepage", "topics",
+        "language", "languages", "license", "stars", "forks", "watchers", "openIssues",
+        "archived", "fork", "defaultBranch", "htmlUrl", "createdAt", "updatedAt",
+        "pushedAt", "release", "releases", "head"
       ],
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "owner/name lowercased; stable key"
-        },
-        "slug": {
-          "type": "string"
-        },
-        "owner": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "fullName": {
-          "type": "string"
-        },
-        "description": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "homepage": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "topics": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "language": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
+        "id": { "type": "string", "description": "owner/name lowercased; stable key" },
+        "slug": { "type": "string" },
+        "owner": { "type": "string" },
+        "name": { "type": "string" },
+        "fullName": { "type": "string" },
+        "description": { "type": ["string", "null"] },
+        "homepage": { "type": ["string", "null"] },
+        "topics": { "type": "array", "items": { "type": "string" } },
+        "language": { "type": ["string", "null"] },
         "languages": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "name",
-              "bytes"
-            ],
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "bytes": {
-                "type": "integer",
-                "minimum": 0
-              }
-            }
+            "required": ["name", "bytes"],
+            "properties": { "name": { "type": "string" }, "bytes": { "type": "integer", "minimum": 0 } }
           }
         },
-        "license": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "stars": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "forks": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "watchers": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "openIssues": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "archived": {
-          "type": "boolean"
-        },
-        "fork": {
-          "type": "boolean"
-        },
-        "defaultBranch": {
-          "type": "string"
-        },
-        "htmlUrl": {
-          "type": "string"
-        },
-        "createdAt": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "updatedAt": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "pushedAt": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "release": {
-          "oneOf": [
-            {
-              "$ref": "#/$defs/release"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "releases": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/release"
-          }
-        },
-        "head": {
-          "oneOf": [
-            {
-              "$ref": "#/$defs/head"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "readme": {
-          "$ref": "#/$defs/readme"
-        },
-        "branches": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/branch"
-          }
-        },
-        "commitComments": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/comment"
-          }
-        },
-        "issueComments": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/comment"
-          }
-        },
-        "workflows": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/workflow"
-          }
-        },
-        "ci": {
-          "$ref": "#/$defs/ci"
-        }
+        "license": { "type": ["string", "null"] },
+        "stars": { "type": "integer", "minimum": 0 },
+        "forks": { "type": "integer", "minimum": 0 },
+        "watchers": { "type": "integer", "minimum": 0 },
+        "openIssues": { "type": "integer", "minimum": 0 },
+        "archived": { "type": "boolean" },
+        "fork": { "type": "boolean" },
+        "defaultBranch": { "type": "string" },
+        "htmlUrl": { "type": "string" },
+        "createdAt": { "type": ["string", "null"] },
+        "updatedAt": { "type": ["string", "null"] },
+        "pushedAt": { "type": ["string", "null"] },
+        "release": { "oneOf": [{ "$ref": "#/$defs/release" }, { "type": "null" }] },
+        "releases": { "type": "array", "items": { "$ref": "#/$defs/release" } },
+        "head": { "oneOf": [{ "$ref": "#/$defs/head" }, { "type": "null" }] },
+        "readme": { "$ref": "#/$defs/readme" },
+        "branches": { "type": "array", "items": { "$ref": "#/$defs/branch" } },
+        "commitComments": { "type": "array", "items": { "$ref": "#/$defs/comment" } },
+        "issueComments": { "type": "array", "items": { "$ref": "#/$defs/comment" } },
+        "workflows": { "type": "array", "items": { "$ref": "#/$defs/workflow" } },
+        "ci": { "$ref": "#/$defs/ci" }
       }
     },
     "error": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "repo",
-        "code",
-        "message"
-      ],
+      "required": ["repo", "code", "message"],
       "properties": {
-        "repo": {
-          "type": "string"
-        },
-        "code": {
-          "type": "string"
-        },
-        "message": {
-          "type": "string"
-        },
-        "retained": {
-          "const": true
-        }
+        "repo": { "type": "string" },
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "retained": { "const": true }
       }
     }
   }
