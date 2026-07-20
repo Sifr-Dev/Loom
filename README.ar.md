@@ -408,12 +408,12 @@ const active = record.projects.filter((project) => !project.archived);
 
 ```text
 .loom/
-  manifest.json            # the only pointer: schema, snapshot id, createdAt, stats, source
-  objects/ab/cdef….json    # canonical JSON bytes named by sha256 of those bytes
-  cache/http.json          # ETag -> body, so 304s are answered without a payload
-  webhook-state.json       # processed delivery ids and signed-payload hashes
-  outbox.json              # pending diff whose triggers have not all acknowledged
-  loom.lock                # single-writer lock (atomic O_EXCL, stale after 10 min)
+  manifest.json            # المؤشر الوحيد: المخطط، ومعرّف اللقطة، وcreatedAt، والإحصاءات، والمصدر
+  objects/ab/cdef….json    # بايتات JSON قياسية مسمّاة بـ sha256 لتلك البايتات
+  cache/http.json          # من ETag إلى الجسم، فتُجاب 304 دون حمولة
+  webhook-state.json       # معرّفات التسليم المعالَجة وبصمات الحمولات الموقَّعة
+  outbox.json              # فرق معلّق لم تُقرّه كل خطّافاته بعد
+  loom.lock                # قفل كاتب واحد (O_EXCL ذرّي، ويُعدّ قديمًا بعد 10 دقائق)
 ```
 
 تمرّ الكتابات عبر ملف مؤقّت شقيق، ثم `fsync`، ثم `rename`، ثم `fsync` للمجلد.
@@ -433,37 +433,37 @@ const active = record.projects.filter((project) => !project.archived);
 
 ```text
 src/
-  index.ts                   public entry (typed exports, Bun and Node)
-  browser.ts                 environment-free entry: client, diff, site record
-  sdk.ts                     Loom class: sync, plugins, events, webhook, lifecycle
-  cli.ts, args.ts            command dispatch and strict flag parsing
-  config.ts                  schema validation, defaults, alias table, collect policy
-  canonical.ts, digest.ts    canonical JSON and content addresses
-  sha256.ts                  dependency-free SHA-256 for every runtime
-  concurrency.ts             ordered bounded fan-out with cancellation
-  secrets.ts                 credential-pattern scanner, log redaction
-  log.ts, metrics.ts         structured logs; Prometheus counters/gauges
-  queue.ts                   serial, deduping, bounded webhook sync queue
-  site.ts                    deterministic loom/site@1 consumer record
-  site-module.ts             typed PROJECTS/CURATED module + enrich()
-  migrate.ts                 on-disk schema migration
-  compute.ts                 read, normalise, and address a snapshot without a store
+  index.ts                   المدخل العام (تصديرات مطبوعة الأنواع، Bun وNode)
+  browser.ts                 مدخل بلا بيئة: العميل، والفرق، وسجل الموقع
+  sdk.ts                     صنف Loom: المزامنة، والإضافات، والأحداث، وخطّاف الويب، ودورة الحياة
+  cli.ts, args.ts            توزيع الأوامر وتحليل صارم للرايات
+  config.ts                  التحقق من المخطط، والافتراضيات، وجدول الأسماء البديلة، وسياسة الجمع
+  canonical.ts, digest.ts    JSON القياسي وعناوين المحتوى
+  sha256.ts                  SHA-256 بلا اعتماديات لكل بيئة تشغيل
+  concurrency.ts             تفرّع محدود مرتّب مع إلغاء
+  secrets.ts                 فاحص أنماط بيانات الاعتماد، وتنقيح السجلات
+  log.ts, metrics.ts         سجلات مُهيكلة؛ وعدّادات ومقاييس Prometheus
+  queue.ts                   طابور مزامنة خطّافات تسلسلي يزيل التكرار ومحدود
+  site.ts                    سجل المستهلك loom/site@1 الحتمي
+  site-module.ts             وحدة PROJECTS/CURATED مطبوعة الأنواع مع enrich()
+  migrate.ts                 ترحيل مخطط القرص
+  compute.ts                 قراءة لقطة وتقنينها وعنونتها دون مخزن
   github/
-    client.ts                conditional GETs, Link pagination, jittered retry, rate budget
-    discovery.ts             paginated public-owner discovery + include/exclude policy
-    guard.ts                 public-repo-only assertion
-    collect.ts               bounded repo collection, retention on failure
-    cache.ts                 ETag store with recovery; memory-cache.ts is the pure one
-  snapshot.ts, entities.ts   normalisation, stable ids, fingerprints
-  diff.ts                    added / updated / removed / renamed events
-  store.ts                   content-addressed blobs, manifest, outbox, lock, verify
+    client.ts                طلبات GET شرطية، وتصفيح Link، وإعادة محاولة بتذبذب، وميزانية معدّل
+    discovery.ts             اكتشاف المالك العام مُصفَّحًا مع سياسة التضمين والاستبعاد
+    guard.ts                 تأكيد أن المستودع عام فقط
+    collect.ts               جمع مستودعات محدود، مع الاحتفاظ عند الفشل
+    cache.ts                 مخزن ETag مع استعادة؛ وmemory-cache.ts هو النقي
+  snapshot.ts, entities.ts   التقنين، والمعرّفات الثابتة، والبصمات
+  diff.ts                    أحداث الإضافة والتحديث والحذف وإعادة التسمية
+  store.ts                   كائنات معنونة بالمحتوى، والبيان، وصندوق الصادر، والقفل، والتحقق
   webhook/
-    signature.ts             HMAC-SHA256, constant-time compare, timestamps
-    delivery.ts              durable delivery-id and payload-hash log
-    receiver.ts              verification + event classification + branch discovery
-  triggers.ts                Vercel / repository_dispatch / signed webhook
-  pipeline.ts                compute -> diff -> commit -> outbox -> dispatch
-  serve-handler.ts           /healthz, /readyz, /state, /metrics, POST webhook
+    signature.ts             HMAC-SHA256، ومقارنة زمن ثابت، وطوابع زمنية
+    delivery.ts              سجل متين لمعرّفات التسليم وبصمات الحمولات
+    receiver.ts              التحقق وتصنيف الأحداث واكتشاف الفروع
+  triggers.ts                Vercel وrepository_dispatch وخطّاف ويب موقَّع
+  pipeline.ts                الحساب ثم الفرق ثم التثبيت ثم صندوق الصادر ثم الإطلاق
+  serve-handler.ts           /healthz و/readyz و/state و/metrics وPOST للخطّاف
 ```
 
 تدفّق البيانات: `GitHubClient` (شرطي، مُخزَّن) -> `collectSnapshot` ->
@@ -474,7 +474,7 @@ src/
 معرّفات الأحداث: `repo:owner/name` يغطّي البيانات الوصفية والمواضيع واللغات
 والترخيص والعدّادات والأرشفة والفرع الافتراضي والطوابع الزمنية؛
 و `release:owner/name@tag` يغطّي الوسم والاسم ووقت النشر وعلم الإصدار المبدئي
-والـ URL؛ و `head:owner/name` يغطّي SHA والرسالة والمؤلف وتاريخ الالتزام. وتسرد
+وعنوان الإصدار؛ و `head:owner/name` يغطّي SHA والرسالة والمؤلف وتاريخ الالتزام. وتسرد
 أحداث `updated` الحقول العليا المتغيّرة. والأحداث مرتّبة بالمعرّف والنوع، فيطبع
 تشغيلان على الزوج نفسه من اللقطات مخرجات متطابقة.
 
@@ -521,14 +521,14 @@ $ curl -s localhost:8787/healthz
 ## التحقق
 
 ```bash
-bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
+bun run typecheck      # tsc --noEmit، صارم مع noUncheckedIndexedAccess
 bun test               # 244 اختبارًا، 27 ملفًا
 bun run build          # dist/index.js، dist/browser.js، dist/cli.js، dist/types
 bun run demo:determinism
 bun run verify         # كل ما سبق مع مزامنة تجريبية
 ```
 
-الحتمية على جهازي:
+الحتمية على عتاد القياس:
 
 ```console
 $ bun run demo:determinism
