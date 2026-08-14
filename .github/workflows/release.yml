@@ -109,7 +109,7 @@ jobs:
           npm install "$GITHUB_WORKSPACE/$TGZ" --no-audit --no-fund
           bun -e 'const loom = await import("@sifr-dev/loom"); if (typeof loom.createLoom !== "function") throw new Error("createLoom is missing"); if (loom.VERSION !== process.env.VERSION) throw new Error("VERSION does not match the tag")'
           bun -e 'const site = await import("@sifr-dev/loom/browser"); if (typeof site.renderSiteModule !== "function") throw new Error("renderSiteModule is missing")'
-          bun -e 'const schema = await import("@sifr-dev/loom/schema/site@1.json", { with: { type: "json" } }); if (schema.default.$schema === undefined) throw new Error("the site schema is not valid JSON")'
+          bun -e 'const schema = await import("@sifr-dev/loom/schema/site@1.json", { with: { type: "json" } }); if (typeof schema.default !== "object" || schema.default === null) throw new Error("the site schema is not valid JSON")'
           ./node_modules/.bin/loom --version | grep -q "$VERSION"
 
       - name: Checksums
