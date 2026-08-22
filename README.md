@@ -43,6 +43,8 @@ The name is the loom: many public threads are drawn in, and one cloth comes out.
 - **Emits the site record.** `loom export` derives a deterministic
   `loom/site@1` record from a snapshot, so the site has no GitHub client and no
   hand-authored project dossier. See [docs/SITE_CONTRACT.md](docs/SITE_CONTRACT.md).
+  [docs/SITE_INTEGRATION.md](docs/SITE_INTEGRATION.md) is the step-by-step guide
+  for adding the record to a site, with a static browser example.
 - **Never loses a deploy.** A changed snapshot writes a durable outbox, then
   commits, then runs triggers; the outbox clears only after acknowledgement. A
   crash or failed trigger retries on the next poll.
@@ -52,7 +54,8 @@ The name is the loom: many public threads are drawn in, and one cloth comes out.
 
 ## Install
 
-Loom runs on Bun 1.1 or newer. The package is ready for npm but is not on the
+Loom runs on Bun 1.1 or newer. The SDK also runs on Node 20 or newer; the CLI
+and `loom serve` need Bun. The package is ready for npm but is not on the
 registry yet, so install it from the repository:
 
 ```sh
