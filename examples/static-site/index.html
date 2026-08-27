@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Loom static site example</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --line: color-mix(in srgb, currentColor 18%, transparent);
+        --muted: color-mix(in srgb, currentColor 62%, transparent);
+      }
+      body {
+        margin: 0 auto;
+        max-width: 62rem;
+        padding: 2.5rem 1.25rem 4rem;
+        font: 16px/1.55 ui-sans-serif, system-ui, sans-serif;
+      }
+      header p {
+        color: var(--muted);
+        max-width: 46rem;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 0.9em;
+      }
+      #status {
+        border-left: 3px solid currentColor;
+        padding: 0.4rem 0.8rem;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      #status[data-state="incomplete"] { border-color: #b45309; }
+      #status[data-state="error"] { border-color: #b91c1c; }
+      .errors { color: #b91c1c; font-size: 0.85rem; }
+      #projects {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+        list-style: none;
+        margin: 1.5rem 0 0;
+        padding: 0;
+      }
+      .project {
+        border: 1px solid var(--line);
+        border-radius: 0.6rem;
+        padding: 1rem 1.1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+      .project.archived { opacity: 0.68; }
+      .project h2 {
+        font-size: 1.05rem;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .project h2 a { color: inherit; }
+      .badge {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 500;
+        padding: 0.05rem 0.5rem;
+        color: var(--muted);
+      }
+      .description { margin: 0; }
+      .facts {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.15rem 0.9rem;
+        margin: 0;
+        font-size: 0.82rem;
+      }
+      .facts dt { color: var(--muted); }
+      .facts dd { margin: 0; }
+      .topics {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .topics li {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        font-size: 0.72rem;
+        padding: 0.05rem 0.5rem;
+      }
+      .release, .commit {
+        margin: 0;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 0.76rem;
+        overflow-wrap: anywhere;
+      }
+      .muted { color: var(--muted); }
+    </style>
+
+    <!--
+      The only wiring a browser needs: map the package's browser entry to the
+      built file. `bun run build` in the repository root writes dist/browser.js.
+      Replace this URL with wherever you publish that file.
+    -->
+    <script type="importmap">
+      {
+        "imports": {
+          "@sifr-dev/loom/browser": "/dist/browser.js"
+        }
+      }
+    </script>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Loom static site example</h1>
+      <p>
+        This page imports <code>@sifr-dev/loom/browser</code>, turns public GitHub state
+        into a <code>loom/site@1</code> record, and renders one card per repository.
+        No framework, no bundler, no server code.
+      </p>
+    </header>
+
+    <p id="status" role="status" aria-live="polite">Loading the site record…</p>
+    <ul id="projects"></ul>
+    <noscript>This example needs JavaScript to read GitHub and render the record.</noscript>
+  </body>
+</html>
