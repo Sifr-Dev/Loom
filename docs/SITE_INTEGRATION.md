@@ -141,7 +141,7 @@ does not commit.
 instead of polling. That mode needs a Bun process and a secret; it is not part
 of a static site.
 
-### 2.2 SDK: server-side code
+### 2.2 SDK: server-side code on Bun or Node
 
 Use the package root when the process should own the store:
 
@@ -708,7 +708,7 @@ loom export: up-to-date /tmp/loom-site.json (sha256:f28846551d82d7357cae43572328
 الاستقصاء الدوري. تحتاج هذه الطريقة عملية Bun وسراً، وليست جزءاً من موقع
 ثابت.
 
-#### 2.2 SDK: كود جهة الخادم
+#### 2.2 SDK: كود جهة الخادم على Bun أو Node
 
 استخدم جذر الحزمة عندما يجب أن تملك العملية المخزن:
 
