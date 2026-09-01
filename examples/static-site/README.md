@@ -103,9 +103,10 @@ the live API.
 6. The final `.catch` prints a visible failure and logs the error to the
    console. A page that cannot read GitHub does not stay on "Loading".
 
-## Output
+## Rendered output
 
-Loaded in Chromium 1255 from the static server above, with no console errors:
+The status line and cards, read from the DOM in Chromium 1255, with no console
+errors:
 
 ```text
 3 projects, 0 archived, complete=true, snapshot sha256:de7a3bde… from recorded GitHub fixture
@@ -244,9 +245,9 @@ http://127.0.0.1:8099/examples/static-site/?repo=Sifr-Dev/Loom
 6. المعالج `.catch` الأخير يعرض الفشل على الصفحة ويسجّل الخطأ في وحدة التحكم.
    الصفحة التي تفشل في قراءة GitHub لا تبقى على عبارة "Loading".
 
-### الخرج
+### الخرج المعروض
 
-حُمّلت الصفحة في Chromium 1255 من الخادم الثابت أعلاه، بلا أخطاء في وحدة
+سطر الحالة والبطاقات، مقروءة من DOM في Chromium 1255، بلا أخطاء في وحدة
 التحكم:
 
 ```text
