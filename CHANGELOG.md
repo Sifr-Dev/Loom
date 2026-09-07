@@ -3,6 +3,33 @@
 All notable changes are recorded here. The version is the `package.json` and
 `loom --version` value; a release tag must match it.
 
+## [1.0.0] - 2025-07-03
+
+The first release with a stability promise. The exported names and the
+`loom/site@1` record shape are frozen; adding a field to the record or a new
+export is a minor change, and removing or renaming either is a major one.
+
+### Added
+
+- `@sifr-dev/loom/browser`, an entry with no `node:` builtin, no Bun global and
+  no `Buffer` or `process` access, so a website can read public GitHub state and
+  derive the record in the page, a worker or an edge function.
+- `collectSite(config, options)`, one call that validates a config, reads the
+  source, and returns the record without a store.
+- A dependency-free SHA-256 for every digest, checked against `node:crypto`.
+- Schema tests that validate real `loom export` output against the shipped
+  `schema/site@1.json`.
+
+### Changed
+
+- The SDK runs on Node 20 and newer as well as Bun. Only the CLI needs Bun.
+- The config existence check resolves per runtime instead of assuming Bun.
+- `compute.ts` holds the store-free read; `pipeline.ts` keeps its signature.
+
+### Fixed
+
+- Share and export paths print relative to the working directory.
+
 ## [Unreleased]
 
 ### Added
