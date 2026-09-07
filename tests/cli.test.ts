@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { runCli } from "../src/cli.ts";
 import { EXIT } from "../src/errors.ts";
 import { FIXTURE_DIR, captureContext, tempDir } from "./helpers.ts";
+import { VERSION } from "../src/version.ts";
 
 const dirs: string[] = [];
 
@@ -44,7 +45,7 @@ describe("cli surface", () => {
   test("prints the version", async () => {
     const { run, text } = cli(await workspace());
     expect(await run(["--version"])).toBe(EXIT.ok);
-    expect(text()).toContain("loom 0.3.0");
+    expect(text()).toContain(`loom ${VERSION}`);
   });
 
   test("per-command help lists its options", async () => {
