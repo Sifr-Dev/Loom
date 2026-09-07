@@ -34,6 +34,25 @@ import type { TriggerEnv, TriggerResult } from "./triggers.ts";
 import type { Snapshot, SnapshotError } from "./types.ts";
 import { LoomError } from "./errors.ts";
 
+/**
+ * Whether a path exists, without assuming a runtime.
+ *
+ * The SDK runs under Bun, Node 20+, and anything that implements fetch; only
+ * the existence check needs the filesystem, so it is resolved on demand and
+ * the browser entry never reaches this module.
+ */
+async function fileExists(path: string): Promise<boolean> {
+  const runtime = globalThis as { Bun?: { file(input: string): { exists(): Promise<boolean> } } };
+  if (runtime.Bun?.file) return runtime.Bun.file(path).exists();
+  try {
+    const { access } = await import("node:fs/promises");
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type Logger = (message: string, detail?: Record<string, unknown>) => void;
 
 /** Lifecycle hooks. A plugin is awaited in order; a throw aborts the sync. */
@@ -141,7 +160,7 @@ export class Loom {
       config = await loadConfig(resolve(cwd, input));
     } else if (input === undefined || input === null) {
       const candidate = resolve(cwd, "loom.config.json");
-      config = (await Bun.file(candidate).exists()) ? await loadConfig(candidate) : await loadConfig(null);
+      config = (await fileExists(candidate)) ? await loadConfig(candidate) : await loadConfig(null);
     } else {
       config = parseConfig(input);
     }

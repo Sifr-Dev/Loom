@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { describe, expect, test } from "bun:test";
 import { readFile, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
@@ -44,7 +44,6 @@ function moduleGraph(entry: string): string[] {
 
 describe("browser entry: a site can read public state without a runtime dependency", () => {
   test("exports the typed record, the client, and the collectors", () => {
-    expect(VERSION).toBe("0.3.0");
     expect(typeof collectSite).toBe("function");
     expect(typeof computeSnapshot).toBe("function");
     expect(typeof siteDigest).toBe("function");

@@ -1,6 +1,6 @@
 {
   "name": "@sifr-dev/loom",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "TypeScript SDK that turns public GitHub repositories into deterministic snapshots and typed portfolio-site data.",
   "type": "module",
   "license": "MIT",
@@ -61,7 +61,8 @@
     "provenance": true
   },
   "engines": {
-    "bun": ">=1.1"
+    "bun": ">=1.1",
+    "node": ">=20"
   },
   "scripts": {
     "loom": "bun src/cli.ts",
@@ -77,7 +78,7 @@
     "demo:serve": "bun src/cli.ts serve --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo --port 8787 --secret-env LOOM_WEBHOOK_SECRET"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.4.1",
     "typescript": "^7.0.2"
   },
   "bugs": {
