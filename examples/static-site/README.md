@@ -147,7 +147,7 @@ entry is still used here only for the live mode and for the type imports.
 
 ## العربية
 
-**English** | [العربية](#العربية)
+[English](#loom-static-site-example) | **العربية**
 
 صفحة مشاريع بلا إطار عمل وبلا أداة تجميع وبلا كود خادم. ملف HTML واحد يربط
 مدخل المتصفح من الحزمة عبر خريطة استيراد (import map)، ووحدة ES واحدة تستدعي
