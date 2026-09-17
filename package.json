@@ -50,7 +50,8 @@
     "docs/OPERATIONS.md",
     "docs/VERIFICATION.md",
     "docs/MIGRATION-ACCOUNT-RENAME.md",
-    "docs/site-integration.md",
+    "docs/DEPLOYMENT.md",
+    "docs/SITE_INTEGRATION.md",
     "README.md",
     "README.ar.md",
     "LICENSE",
@@ -78,7 +79,7 @@
     "demo:serve": "bun src/cli.ts serve --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo --port 8787 --secret-env LOOM_WEBHOOK_SECRET"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.1",
+    "@types/bun": "^1.4.4",
     "typescript": "^7.0.2"
   },
   "bugs": {
