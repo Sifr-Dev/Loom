@@ -47,19 +47,13 @@
     "docs/SDK.md",
     "docs/SITE_CONTRACT.md",
     "docs/CONFIGURATION.md",
-    "docs/OPERATIONS.md",
-    "docs/VERIFICATION.md",
-    "docs/MIGRATION-ACCOUNT-RENAME.md",
-    "docs/DEPLOYMENT.md",
-    "docs/SITE_INTEGRATION.md",
     "README.md",
     "README.ar.md",
     "LICENSE",
     "CHANGELOG.md"
   ],
   "publishConfig": {
-    "access": "public",
-    "provenance": true
+    "access": "public"
   },
   "engines": {
     "bun": ">=1.1",
