@@ -191,7 +191,7 @@ and closes in a `finally`.
   "discovery": {
     "owners": ["Sifr-Dev"],           // public owner listing, paginated
     "include": [],                    // owner/name globs; empty = all
-    "exclude": ["Sifr-Dev/Negative"],
+    "exclude": ["acme/legacy-site"],
     "includeArchived": false,
     "includeForks": false
   },

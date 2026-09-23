@@ -369,7 +369,7 @@ const active = record.projects.filter((project) => !project.archived);
   "discovery": {
     "owners": ["Sifr-Dev"],
     "include": [],
-    "exclude": ["Sifr-Dev/Negative", "Sifr-Dev/Negative-Brand"],
+    "exclude": ["acme/legacy-site", "acme/archive"],
     "includeArchived": false,
     "includeForks": false
   },
