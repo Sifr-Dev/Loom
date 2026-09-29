@@ -2,7 +2,7 @@
 
 Measured, reproducible observations. This file is deliberately small and
 numeric; it is not a claim of universal performance or "world-class" status.
-Every command runs through the shared build lock on the reference workstation.
+Every command was run on my machine, one at a time.
 
 ## Verification run (2025-01-06)
 
@@ -129,7 +129,7 @@ deterministic proof of a repository appearing.
 ## Live public-owner discovery (2025-01-06, public GitHub)
 
 Same token, `repos: []`, `discovery.owners: ["Sifr-Dev"]`,
-`exclude: ["Sifr-Dev/Negative","Sifr-Dev/Negative-Brand","Sifr-Dev/register"]`,
+`exclude: ["Sifr-Dev/register"]`,
 archived/fork excluded, store in a temporary directory:
 
 ```console
