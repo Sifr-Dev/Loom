@@ -13,8 +13,6 @@
     ],
     "include": [],
     "exclude": [
-      "Sifr-Dev/Negative",
-      "Sifr-Dev/Negative-Brand",
       "Sifr-Dev/register"
     ],
     "includeArchived": false,
