@@ -96,4 +96,3 @@ requests; the immediate second poll returned 164/164 `304`s with no commit.
 `Aperture` and `Flux` appeared without a config edit, and `Flux`'s `master`
 branch was read correctly.
 
-The wider evidence log is in [EVIDENCE.md](EVIDENCE.md).
