@@ -1,11 +1,11 @@
 # Loom SDK (`@sifr-dev/loom`)
 
-Loom is a TypeScript framework for turning public GitHub repositories into
+Loom is a TypeScript SDK that turns public GitHub repositories into
 deterministic snapshots, precise change diffs, and typed website data. The CLI
 is a thin consumer of the same SDK; an application embeds `Loom` directly.
 
 ```
-GitHub (public, PAT-authenticated reads)
+GitHub (public reads, token optional)
         │  ETag / conditional requests, bounded retries
         ▼
    GitHubClient ──► collector ──► canonical snapshot (content addressed)
@@ -23,32 +23,33 @@ GitHub (public, PAT-authenticated reads)
 
 ```bash
 bun add @sifr-dev/loom
+# or
+npm install @sifr-dev/loom
 ```
 
-Loom is built for Bun. The `Loom` class and the store also run in Node 20 or
-newer; reading a config file with `Loom.open("loom.config.json")` and the
-`serve` command use Bun APIs, so in Node pass a config object and run the HTTP
-receiver on Bun. The public package ships `dist/index.js` (ESM),
-`dist/browser.js` (the environment-free data entry), and `dist/types`
-declarations. The package is not
-on the npm registry yet, so until the release lands, install it from the
-repository or a packed tarball:
+| Part | Runtime |
+| --- | --- |
+| `@sifr-dev/loom` | Bun 1.1 or newer, Node 20 or newer |
+| `@sifr-dev/loom/browser` | any runtime with `fetch`: page, worker, edge function, Bun, Node |
+| `@sifr-dev/loom/schema/site@1.json` | any JSON consumer |
+| `loom` command | Bun 1.1 or newer |
 
-```bash
-bun add ../Loom
-(cd ../Loom && bun pm pack) && bun add ../Loom/sifr-dev-loom-0.3.0.tgz
-```
+The package ships `dist/index.js` (ESM), `dist/browser.js`, `dist/cli.js`, and
+declarations in `dist/types`. Reading a config file with
+`Loom.open("loom.config.json")` uses the Bun file API, and `loom serve` uses Bun
+HTTP. In Node, pass a config object to `Loom.open` and run the webhook receiver
+on Bun.
 
 ## Entry points
 
-| Specifier | Runtime | Contents |
-| --- | --- | --- |
-| `@sifr-dev/loom` | Bun or Node | `Loom`, `runSync`, `SnapshotStore`, webhooks, triggers, metrics, CLI plumbing |
-| `@sifr-dev/loom/browser` | any | config parsing, `GitHubClient`, caches, collection, diff, site record, module renderer |
-| `@sifr-dev/loom/schema/site@1.json` | any | the JSON Schema for `loom/site@1` |
+| Specifier | Contents |
+| --- | --- |
+| `@sifr-dev/loom` | `Loom`, `runSync`, `SnapshotStore`, config, webhooks, triggers, metrics |
+| `@sifr-dev/loom/browser` | config parsing, `GitHubClient`, caches, collection, diff, site record, module renderer |
+| `@sifr-dev/loom/schema/site@1.json` | the JSON Schema for `loom/site@1` |
 
 `@sifr-dev/loom/browser` is safe to import in a page, a worker, or an edge
-function: its module graph has no `node:` builtin, no Bun global, and no
+function: its module graph contains no `node:` builtin, no Bun global, and no
 `Buffer` or `process` access. It reads with `fetch` and derives the record in
 memory. Persistence, signed webhooks, and deploy triggers stay in the root entry
 because they need a filesystem and an HMAC implementation.
@@ -58,13 +59,29 @@ because they need a filesystem and an HMAC implementation.
 ```ts
 import { Loom } from "@sifr-dev/loom";
 
+const loom = await Loom.open({ repos: ["Sifr-Dev/Loom"], store: ".loom" });
+const outcome = await loom.sync();
+console.log(outcome.status, outcome.snapshot.id);
+await loom.close();
+```
+
+`Loom.open` accepts a config path, a parsed `LoomConfig`, or a raw config
+object. A raw object is validated with the same schema and defaults as
+`loom.config.json`. Use `Loom.attach(config, store)` to reuse an already-open
+store.
+
+The instance reads public state, compares it with the committed snapshot, and
+commits only when the entity diff is not empty. A second run over unchanged
+state prints `unchanged` and writes nothing.
+
+```ts
 const loom = await Loom.open("loom.config.json", {
-  token: process.env.GITHUB_TOKEN, // PAT; never stored or logged
+  token: process.env.GITHUB_TOKEN, // read by name, never stored or logged
 });
 
 loom.subscribe((event) => {
   if (event.type === "sync" && event.outcome.diff.changed) {
-    console.log("deployed", event.outcome.snapshot.id);
+    console.log("committed", event.outcome.snapshot.id);
   }
 });
 
@@ -72,11 +89,8 @@ const outcome = await loom.sync({ dispatch: true });
 console.log(outcome.status, outcome.diff.summary);
 
 const record = await loom.siteRecord();      // loom/site@1
-await loom.close();                          // abort + drain
+await loom.close();                          // abort in-flight work, release the lock
 ```
-
-`Loom.open` accepts a path, a parsed `LoomConfig`, or a raw config object. Use
-`Loom.attach(config, store)` to reuse an already-open store.
 
 ## In a website
 
@@ -119,33 +133,28 @@ The same entry exports the layers: `GitHubClient`, `computeSnapshot`,
 | `loom.siteModule(options?)` | Render the typed TypeScript module. |
 | `loom.siteDigest()` | Content address of the site record. |
 | `loom.discover()` | Public-owner discovery without committing. |
-| `loom.subscribe(listener)` | Sync lifecycle events; returns unsubscribe. |
+| `loom.subscribe(listener)` | Sync lifecycle events; returns an unsubscribe function. |
 | `loom.use(plugin)` | Add a plugin after construction. |
 | `loom.verifyWebhook(input, { secret })` | Verify a raw webhook (HMAC). |
 | `loom.receiver()` | Reusable signed-webhook receiver. |
-| `loom.close()` / `loom.drain()` | Abort in-flight work, release the lock. |
+| `loom.close()` / `loom.drain()` | Abort in-flight work and release the lock. |
 
-Everything below the `Loom` class is also exported from the root entry:
-`GitHubClient`, `discoverRepositories`, `diffSnapshots`, `buildSiteRecord`,
-`renderSiteModule`, `SnapshotStore`, `WebhookReceiver`, `runSync`. The
-environment-free subset of those exports is available from
-`@sifr-dev/loom/browser`.
-
-Lower-level exports (all typed) let you use one layer only:
-`GitHubClient`, `discoverRepositories`, `diffSnapshots`, `buildSiteRecord`,
-`renderSiteModule`, `SnapshotStore`, `WebhookReceiver`, `runSync`.
+The root entry also exports the layers below the class: `GitHubClient`,
+`discoverRepositories`, `diffSnapshots`, `buildSiteRecord`, `renderSiteModule`,
+`SnapshotStore`, `WebhookReceiver`, and `runSync`. The environment-free subset
+is available from `@sifr-dev/loom/browser`.
 
 ### Website module modes
 
 ```ts
-await loom.siteModule();                    // imports SiteProject from the SDK
-await loom.siteModule({ packageName: "none" }); // self-contained types
+await loom.siteModule();                         // imports SiteProject from the SDK
+await loom.siteModule({ packageName: "none" });  // self-contained types
 ```
 
 The CLI equivalent is `loom export --format ts --package none`. Self-contained
-mode embeds `SiteProject`/`SiteRecord` in the generated file, so a deployed site
-needs no `@sifr-dev/loom` install. The default package-import mode remains for
-SDK consumers. Both modes are deterministic and work with `--check`.
+mode embeds `SiteProject` and `SiteRecord` in the generated file, so a deployed
+site needs no `@sifr-dev/loom` install. The default package-import mode remains
+for SDK consumers. Both modes are deterministic and work with `--check`.
 
 ### Plugins
 
@@ -158,7 +167,7 @@ const loom = await Loom.open("loom.config.json", {
         if (diff.changed) await report(diff.summary);
       },
       onDeploy(results) {
-        for (const r of results) if (!r.ok) alert(r.target);
+        for (const result of results) if (!result.ok) alert(result.target);
       },
     },
   ],
@@ -166,7 +175,7 @@ const loom = await Loom.open("loom.config.json", {
 ```
 
 Hooks run in order and are awaited before `sync()` resolves. A throwing
-`onSnapshot`/`onDiff`/`onDeploy` aborts the sync; `onError` never throws.
+`onSnapshot`, `onDiff`, or `onDeploy` aborts the sync; `onError` never throws.
 
 ### Lifecycle and shutdown
 
@@ -184,56 +193,74 @@ and closes in a `finally`.
 
 `loom.config.json` (schema `loom/config@1`):
 
-```jsonc
+```json
 {
   "schema": "loom/config@1",
-  "repos": [],                        // optional explicit pins
+  "repos": [],
   "discovery": {
-    "owners": ["Sifr-Dev"],           // public owner listing, paginated
-    "include": [],                    // owner/name globs; empty = all
+    "owners": ["Sifr-Dev"],
+    "include": [],
     "exclude": ["acme/legacy-site"],
     "includeArchived": false,
     "includeForks": false
   },
-  "branches": ["main"],               // deploy-relevant push branches
+  "branches": ["main"],
   "releases": 5,
   "includeLatestCommit": true,
-  "aliases": {},                      // old id -> new id, for renames
-  "ownerAliases": {},                 // old owner login -> current (account rename)
+  "aliases": {},
+  "ownerAliases": {},
   "collect": {
-    "readme": true, "readmeExcerptChars": 600,
-    "branches": true, "branchLimit": 10, "extraBranches": [],
-    "commitComments": true, "commitCommentLimit": 20,
-    "issueComments": true, "issueCommentLimit": 20,
-    "workflows": true, "workflowLimit": 10, "ciRuns": 5
+    "readme": true,
+    "readmeExcerptChars": 600,
+    "branches": true,
+    "branchLimit": 10,
+    "extraBranches": [],
+    "commitComments": true,
+    "commitCommentLimit": 20,
+    "issueComments": true,
+    "issueCommentLimit": 20,
+    "workflows": true,
+    "workflowLimit": 10,
+    "ciRuns": 5
   },
   "store": ".loom",
-  "triggers": [{ "kind": "webhook", "urlEnv": "DEPLOY_URL", "secretEnv": "DEPLOY_SECRET" }],
-  "webhook": { "path": "/webhook", "secretEnv": "LOOM_WEBHOOK_SECRET",
-               "toleranceSeconds": 300, "maxBodyBytes": 1048576 },
-  "serve": { "pollIntervalSeconds": 300, "queueDepth": 32,
-             "shutdownTimeoutSeconds": 30, "syncTimeoutSeconds": 120 }
+  "triggers": [
+    { "kind": "webhook", "urlEnv": "DEPLOY_URL", "secretEnv": "DEPLOY_SECRET" }
+  ],
+  "webhook": {
+    "path": "/webhook",
+    "secretEnv": "LOOM_WEBHOOK_SECRET",
+    "toleranceSeconds": 300,
+    "maxBodyBytes": 1048576
+  },
+  "serve": {
+    "pollIntervalSeconds": 300,
+    "queueDepth": 32,
+    "shutdownTimeoutSeconds": 30,
+    "syncTimeoutSeconds": 120
+  }
 }
 ```
 
 `collect` is opt-in and every list is bounded, so a busy repository cannot grow
-the snapshot forever. With every flag false, the snapshot is the pre-SDK shape
-(metadata, languages, releases, latest commit).
+the snapshot without limit. With every flag false, the snapshot keeps metadata,
+languages, releases, and the latest commit only.
 
 `ownerAliases` handles a GitHub account rename: it is applied to every explicit
 repo and discovery owner before any request, so ids, diffs, and the site record
-become canonical and an old owner never leaks into project data. A redirect from
+are canonical and an old owner does not leak into project data. A redirect from
 the old login is recorded automatically; a hard `404` requires an explicit
 alias. `discovery.owners: ["me"]` resolves the authenticated login through
-`GET /user` (PAT required). `loom doctor` fails on alias cycles. See
-[`MIGRATION-ACCOUNT-RENAME.md`](MIGRATION-ACCOUNT-RENAME.md) for the one-time
-checklist — Loom cannot rename the account or rewrite arbitrary source.
+`GET /user` (PAT required). `loom doctor` fails on alias cycles.
+
+Every key and its validation rule is documented in
+[CONFIGURATION.md](CONFIGURATION.md).
 
 ## Authentication and PAT scopes
 
-Public reads work anonymously at 60 requests/hour. **Live sync should use a
-personal access token** (or a GitHub App installation token) in an environment
-variable or CI secret. Loom reads it by name (`tokenEnv`, default
+Public reads work anonymously at 60 requests per hour. Live sync should use a
+personal access token or a GitHub App installation token in an environment
+variable or CI secret. Loom reads the token by name (`tokenEnv`, default
 `GITHUB_TOKEN`); it never writes it to the config, snapshot, store, or logs, and
 error messages are redacted.
 
@@ -242,61 +269,78 @@ error messages are redacted.
 | repository metadata, languages | `/repos/{o}/{r}` | none (rate limit only) |
 | latest commit, branches | `/commits`, `/branches` | none |
 | releases | `/releases` | none |
-| README, commit/issue comments | `/readme`, `/comments`, `/issues/comments` | none |
+| README, commit and issue comments | `/readme`, `/comments`, `/issues/comments` | none |
 | workflows, CI runs | `/actions/workflows`, `/actions/runs` | none for public Actions |
 | authenticated identity (`owners: ["me"]`) | `/user` | any valid token |
 
-A **fine-grained PAT** with `public_repo` read (or a classic PAT with `repo`
-for private repositories, which Loom rejects by policy) is enough. Loom only
-accepts repositories whose visibility is `public`; a private/internal response
-is a guard violation. For higher limits use one token per host; Loom waits for
-the advertised reset and reports a reset beyond its budget instead of sleeping
-for an hour.
+A fine-grained PAT with public repository read is enough. Loom accepts only
+repositories whose visibility is `public`; a private or internal response is a
+guard violation. Loom waits for the advertised rate-limit reset when it fits
+inside `maxRateLimitWaitMs`, and reports `rate_limit_exhausted` instead of
+sleeping for an hour.
 
-## What is polled vs webhook-driven
+## Polling and webhooks
 
 | Trigger | Path | Notes |
 | --- | --- | --- |
-| `loom sync` / `loom watch` | polling with ETags | cheap unchanged polls (304) |
+| `loom sync` / `loom watch` | polling with ETags | unchanged polls are cheap `304`s |
 | `loom serve` reconciliation | `serve.pollIntervalSeconds` | covers missed webhooks |
 | GitHub webhook | `POST /webhook` | signed HMAC, deduped by delivery id |
-| release / push / repository_dispatch | webhook receiver | `release.published`, watched branch push, `repository_dispatch` |
+| release, push, repository_dispatch | webhook receiver | `release.published`, watched branch push, `repository_dispatch` |
 
 The webhook is an accelerator, not a requirement: a missed delivery is repaired
-by the next poll. Deploys are still exactly one per committed snapshot because
-the outbox is keyed by the snapshot id.
+by the next poll. A deploy happens once per committed snapshot because the
+outbox is keyed by the snapshot id.
 
 ## Security and redaction
 
-- Secrets are read from the environment **by name**; plans expose redacted URLs.
-- Snapshot payloads are scanned for credential-shaped values at pack/verify time.
+- Secrets are read from the environment by name; plans expose redacted URLs.
+- Snapshot payloads are scanned for credential-shaped values at pack and verify
+  time.
 - JSON logs redact `token`, `authorization`, `secret`, and URL userinfo.
-- `loom doctor` reports whether each required env var is set, never its value.
+- `loom doctor` reports whether each required environment variable is set, never
+  its value.
 - The store is content-addressed; `loom verify` re-hashes every blob.
 
 ## Limits
 
-- Public repositories only (by design).
-- Comment/branch/workflow history is bounded by `collect.*Limit`.
-- Trigger delivery is at-least-once with an idempotency key, not exactly-once.
-- A multi-host distributed lock is out of scope; the store lock is single-host.
+- Public repositories only, by design.
+- Comment, branch, and workflow history is bounded by `collect.*Limit`.
+- Trigger delivery is at-least-once with an idempotency key, not exactly-once
+  across an arbitrary network partition.
+- The store lock is single-host; there is no distributed lock.
+- The browser entry does not persist. It reads and derives in memory.
 
 ## Example: a separate developer repository
 
 ```ts
-// app/sync.ts — any Bun service, not just the Sifr site
+// app/sync.ts: any Bun service
 import { Loom } from "@sifr-dev/loom";
 
 const loom = await Loom.open(
   {
     schema: "loom/config@1",
     repos: [],
-    discovery: { owners: ["octocat"], include: [], exclude: [], includeArchived: false, includeForks: false },
+    discovery: {
+      owners: ["octocat"],
+      include: [],
+      exclude: [],
+      includeArchived: false,
+      includeForks: false,
+    },
     store: ".loom",
-    triggers: [{ kind: "github-dispatch", repo: "octocat/site", eventType: "loom-sync", tokenEnv: "DISPATCH_TOKEN" }],
+    triggers: [
+      {
+        kind: "github-dispatch",
+        repo: "octocat/site",
+        eventType: "loom-sync",
+        tokenEnv: "DISPATCH_TOKEN",
+      },
+    ],
   },
   { token: process.env.GITHUB_TOKEN },
 );
+
 const outcome = await loom.sync({ dispatch: true });
 console.log(outcome.status, outcome.diff.summary);
 await loom.close();
