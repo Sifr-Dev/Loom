@@ -31,9 +31,9 @@ once; after that the files are served as they are.
 
 The page needs a browser and nothing else: `@sifr-dev/loom/browser` uses
 `fetch`, `TextEncoder`, `atob`, and standard JavaScript. The CLI needs Bun 1.1+,
-and the root SDK runs on Bun 1.1+ or Node 20+. The full compatibility matrix and
-the 1.0 stability rules are in
-[`docs/SITE_INTEGRATION.md`](../../docs/SITE_INTEGRATION.md).
+and the root SDK runs on Bun 1.1+ or Node 20+. The runtime matrix is in
+[`docs/SDK.md`](../../docs/SDK.md#install), and the 1.0 stability rules are in
+[`docs/SITE_CONTRACT.md`](../../docs/SITE_CONTRACT.md#versioning-policy).
 
 ### Live data
 
@@ -178,9 +178,9 @@ $ python3 -m http.server 8099 --bind 127.0.0.1
 
 تحتاج الصفحة إلى متصفح فقط: يستخدم `@sifr-dev/loom/browser` الواجهات `fetch`
 و`TextEncoder` و`atob` وجافاسكربت القياسية. ويحتاج سطر الأوامر إلى Bun 1.1+،
-ويعمل جذر SDK على Bun 1.1+ أو Node 20+. توجد مصفوفة التوافق الكاملة وقواعد
-الاستقرار في الإصدار 1.0 في
-[`docs/SITE_INTEGRATION.md`](../../docs/SITE_INTEGRATION.md).
+ويعمل جذر SDK على Bun 1.1+ أو Node 20+. مصفوفة بيئات التشغيل في
+[`docs/SDK.md`](../../docs/SDK.md#install)، وقواعد الاستقرار في الإصدار 1.0 في
+[`docs/SITE_CONTRACT.md`](../../docs/SITE_CONTRACT.md#versioning-policy).
 
 #### بيانات حية
 

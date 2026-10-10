@@ -30,38 +30,7 @@ export is a minor change, and removing or renaming either is a major one.
 
 - Share and export paths print relative to the working directory.
 
-## [Unreleased]
-
-### Added
-
-- `@sifr-dev/loom/browser`: an environment-free entry with config parsing,
-  `GitHubClient`, `MemoryCache`, collection, diff, the `loom/site@1` record, and
-  the module renderer. Its module graph has no `node:` builtin, no Bun global,
-  and no `Buffer` or `process` access, so a website can read public state in a
-  page, a worker, or an edge function.
-- `collectSite(config, options)`: one call that validates a config, reads
-  public GitHub state, and returns the site record without a store.
-- `sha256.ts`: a dependency-free SHA-256 used for every digest, checked against
-  `node:crypto` across padding boundaries and multi-block inputs.
-- `examples/portfolio-sync`: a consumer that depends on the built package by
-  name, typechecks against the shipped declarations, and prints the card data.
-- Tests that validate real `loom export` output against
-  `schema/site@1.json`, and that build the browser entry for a browser target.
-
-### Changed
-
-- `compute.ts` holds the store-free read; `pipeline.ts` adds the store, outbox,
-  and dispatch around it and keeps its public signature.
-- `MemoryCache` lives in `github/memory-cache.ts`; `github/cache.ts` re-exports
-  it together with the disk cache.
-- README excerpts decode with `atob` and `TextDecoder` instead of `Buffer`.
-- The package `files` list ships only `dist`, `schema`, consumer documentation,
-  and the licence/changelog, and the exports map adds `./browser` and
-  `./schema/site@1.json`.
-- `loom export` prints an output path relative to the working directory when the
-  file stays inside it.
-
-## [0.3.0] — 2025-01-06
+## [0.3.0] - 2025-01-06
 
 ### Added
 
@@ -73,8 +42,6 @@ export is a minor change, and removing or renaming either is a major one.
 - `loom export --format ts --package none` emits a self-contained module with
   local `SiteProject`/`SiteRecord` types, so the deployed site needs no SDK
   install. Package-import mode remains the default.
-- `docs/MIGRATION-ACCOUNT-RENAME.md` and a dry-run-by-default
-  `scripts/migrate-account-rename.ts` template for the future one-time pass.
 - Public TypeScript SDK: `Loom` class (`open`, `attach`, `sync`, `snapshot`,
   `diff`, `siteRecord`, `siteModule`, `discover`, `subscribe`, `use`,
   `verifyWebhook`, `receiver`, `close`/`drain`), plus `createLoom` and
@@ -100,7 +67,7 @@ export is a minor change, and removing or renaming either is a major one.
 - `SnapshotStats` counts readmes, branches, comments, and workflows.
 - Publishing runs `npm publish --provenance` with `access: public`.
 
-## [0.2.0] — 2025-01-06
+## [0.2.0] - 2025-01-06
 
 ### Added
 
@@ -124,7 +91,7 @@ export is a minor change, and removing or renaming either is a major one.
   renames, a `master` repository, and a failure that must not become a deletion.
 - Contract, fuzz, soak, integrity, queue, site, operator, and migration tests.
 - Measured benchmark script (`bun run bench`), release workflow, and the
-  scheduled site-sync workflow.
+  scheduled site deployment guidance.
 
 ### Changed
 
