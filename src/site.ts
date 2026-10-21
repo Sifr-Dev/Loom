@@ -1,7 +1,7 @@
 /**
  * The site-consumer contract.
  *
- * Loom is the sole source of project data for the Negative site. This module
+ * Loom is the sole source of project data for a portfolio site. This module
  * turns a committed snapshot into a deterministic, display-oriented record so
  * the site never reads GitHub, never hand-edits a dossier, and can diff two
  * exports byte-for-byte. The schema is versioned: `loom/site@1` may gain
