@@ -188,7 +188,7 @@ export async function runDoctorCommand(ctx: CliContext, flags: Record<string, Fl
       out(ctx, `loom doctor: ${checks.every((check) => check.status !== "fail") ? "ok" : "FAILED"}`);
       for (const check of checks) {
         const mark = check.status === "ok" ? "ok  " : check.status === "warn" ? "warn" : "FAIL";
-        out(ctx, `  ${mark} ${check.name} — ${check.detail}`);
+        out(ctx, `  ${mark} ${check.name} - ${check.detail}`);
       }
     }
 

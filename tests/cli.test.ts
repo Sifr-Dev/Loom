@@ -38,7 +38,7 @@ describe("cli surface", () => {
   test("prints usage with no arguments", async () => {
     const { run, text } = cli(await workspace());
     expect(await run([])).toBe(EXIT.ok);
-    expect(text()).toContain("loom — public repository synchronization engine");
+    expect(text()).toContain("loom - public repository synchronization engine");
     expect(text()).toContain("loom <command> [options]");
   });
 

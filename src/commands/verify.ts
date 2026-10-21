@@ -21,7 +21,7 @@ export async function runVerifyCommand(ctx: CliContext, flags: Record<string, Fl
     } else {
       out(ctx, `loom verify: ${report.ok ? "ok" : "FAILED"} (${report.objects} objects, ${report.checks.length} checks)`);
       for (const check of report.checks) {
-        out(ctx, `  ${check.ok ? "ok  " : "FAIL"} ${check.name} — ${check.detail}`);
+        out(ctx, `  ${check.ok ? "ok  " : "FAIL"} ${check.name} - ${check.detail}`);
       }
     }
 
