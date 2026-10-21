@@ -71,7 +71,7 @@ export const COMMANDS: Record<string, Command> = {
 
 function usage(): string {
   const lines = [
-    "loom — public repository synchronization engine",
+    "loom - public repository synchronization engine",
     "",
     "Usage:",
     "  loom <command> [options]",
@@ -104,7 +104,7 @@ function usage(): string {
 function commandUsage(name: string): string {
   const command = COMMANDS[name];
   if (!command) return usage();
-  const lines = [`loom ${name} — ${command.summary}`, "", "Options:"];
+  const lines = [`loom ${name} - ${command.summary}`, "", "Options:"];
   for (const [flag, kind] of Object.entries(command.spec)) {
     const value = kind === "boolean" ? "" : ` <${kind}>`;
     lines.push(`  --${flag}${value}`);

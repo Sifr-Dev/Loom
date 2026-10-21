@@ -32,7 +32,7 @@ function discoveryConfig(extra: Record<string, unknown> = {}) {
     releases: 3,
     discovery: {
       owners: ["Sifr-Dev"],
-      exclude: ["Sifr-Dev/Negative"],
+      exclude: ["Sifr-Dev/Retired"],
       includeArchived: false,
       includeForks: false,
     },

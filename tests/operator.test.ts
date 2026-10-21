@@ -130,7 +130,7 @@ describe("discovery export end to end", () => {
         schema: "loom/config@1",
         repos: [],
         releases: 3,
-        discovery: { owners: ["Sifr-Dev"], exclude: ["Sifr-Dev/Negative"] },
+        discovery: { owners: ["Sifr-Dev"], exclude: ["Sifr-Dev/Retired"] },
         store: ".loom",
       }),
       "utf8",
@@ -171,7 +171,7 @@ describe("doctor", () => {
       JSON.stringify({
         schema: "loom/config@1",
         repos: [],
-        discovery: { owners: ["Sifr-Dev"], exclude: ["Sifr-Dev/Negative"] },
+        discovery: { owners: ["Sifr-Dev"], exclude: ["Sifr-Dev/Retired"] },
         store: ".loom",
       }),
       "utf8",
@@ -194,7 +194,7 @@ describe("doctor", () => {
     await run(["sync", "--fixture", FIXTURE_DIR]);
     expect(await run(["doctor"])).toBe(EXIT.ok);
     expect(text()).toContain("loom doctor: ok");
-    expect(text()).toContain("http-cache — 8 validators");
+    expect(text()).toContain("http-cache - 8 validators");
   });
 
   test("--fix quarantines a corrupt cache and reports it", async () => {

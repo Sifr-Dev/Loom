@@ -104,7 +104,7 @@ describe("public SDK", () => {
   test("discovery is exposed without committing", async () => {
     const cwd = workspace();
     const loom = await Loom.open(
-      rawConfig({ repos: [], discovery: { owners: ["Sifr-Dev"], exclude: ["Sifr-Dev/Negative"] } }),
+      rawConfig({ repos: [], discovery: { owners: ["Sifr-Dev"], exclude: ["Sifr-Dev/Retired"] } }),
       { cwd, fixtureDir: fixtureDir("github-discovery") },
     );
     const result = await loom.discover();

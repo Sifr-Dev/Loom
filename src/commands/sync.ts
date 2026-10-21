@@ -100,12 +100,12 @@ export async function runSyncCommand(ctx: CliContext, flags: Record<string, Flag
       for (const failure of outcome.errors) {
         out(
           ctx,
-          `  repo ${failure.retained ? "retained (fetch failed)" : "missing"}: ${failure.repo} — ${failure.code}: ${failure.message}`,
+          `  repo ${failure.retained ? "retained (fetch failed)" : "missing"}: ${failure.repo} - ${failure.code}: ${failure.message}`,
         );
       }
       for (const result of outcome.triggers.results) {
         const mark = result.dryRun ? "plan" : result.skipped ? "skip" : result.ok ? "sent" : "fail";
-        out(ctx, `  trigger ${mark} ${result.kind} ${result.target}${result.error ? ` — ${result.error}` : ""}`);
+        out(ctx, `  trigger ${mark} ${result.kind} ${result.target}${result.error ? ` - ${result.error}` : ""}`);
       }
       if (outcome.outbox.pending) {
         out(

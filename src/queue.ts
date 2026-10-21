@@ -4,11 +4,11 @@
  * GitHub can deliver a burst: a push, a release, and a repository event for
  * one change. Each would otherwise start a full sync. The queue gives Loom:
  *
- * - **ordering** — jobs run in arrival order, so the last observation wins;
- * - **dedupe** — one delivery id or one coalescing key is never queued twice;
- * - **backpressure** — a full queue rejects with `queue_full` (HTTP 503)
+ * - **ordering** - jobs run in arrival order, so the last observation wins;
+ * - **dedupe** - one delivery id or one coalescing key is never queued twice;
+ * - **backpressure** - a full queue rejects with `queue_full` (HTTP 503)
  *   instead of growing without bound;
- * - **drain** — shutdown waits for accepted work, within a deadline.
+ * - **drain** - shutdown waits for accepted work, within a deadline.
  */
 import { LoomError } from "./errors.ts";
 
