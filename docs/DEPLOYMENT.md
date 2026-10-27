@@ -58,7 +58,7 @@ To install the packed artifact into a clean project:
 bun add ./sifr-dev-loom-1.0.0.tgz
 ```
 
-The package is published as `@sifr-dev/loom`. The release workflow in
+The registry package name is `@sifr-dev/loom`. The release workflow in
 `.github/workflows/release.yml` runs on a `v*` tag, checks that the tag matches
 `package.json`, runs `bun run verify`, packs, installs the tarball in a clean
 directory, attests the build, publishes with provenance, and attaches the
@@ -75,7 +75,8 @@ A producer job has five steps:
 4. publish the two files only when their bytes changed;
 5. dispatch the site once when `status == "created"`.
 
-A complete job, using a data branch as the publish target:
+A complete job inside a checkout of Loom, using a data branch as the publish
+target:
 
 ```yaml
 name: Site sync
