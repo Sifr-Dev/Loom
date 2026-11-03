@@ -2,7 +2,7 @@
 
 # Loom
 
-<img src="assets/mark.svg" alt="Sifr" width="64" height="64">
+<p align="center"><img src="assets/brand/product.svg" alt="Loom" width="64" height="64"></p>
 
 [English](README.md) | **العربية**
 
@@ -242,6 +242,8 @@ type SiteProject = {
   المحاولة آمنة، لكن التسليم مرة واحدة بالضبط غير مضمون عبر انقطاع شبكة عشوائي.
 - **مدخل المتصفح لا يخزّن.** يقرأ ويشتق فقط. ويحتفظ المتصفح بالسجل في الذاكرة أو
   في التخزين الذي يستخدمه الموقع أصلًا.
+
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="assets/brand/lockup-horizontal-light.svg"><img src="assets/brand/lockup-horizontal-dark.svg" alt="Sifr" width="240"></picture><br><sub><a href="https://sifr.is-a.dev/p/loom/">Loom</a> · part of <a href="https://sifr.is-a.dev">Sifr</a></sub></p>
 
 ## الترخيص
 
