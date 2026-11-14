@@ -1,4 +1,5 @@
 # Verification
+**English** | [العربية](ar/VERIFICATION.md)
 
 Run these from a checkout after `bun install`. They need no token and no
 network: every GitHub response is a recorded fixture.

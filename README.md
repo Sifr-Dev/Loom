@@ -239,6 +239,7 @@ unchanged, `8` store busy.
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Every config key, defaults, validation, triggers, webhook and server settings. |
 | [docs/VERIFICATION.md](docs/VERIFICATION.md) | How to run the checks, the measured outputs, and what they do not prove. |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Artifacts, CI, the webhook service, environment, recovery, and observability. |
+| [docs/ar/](docs/ar/) | Arabic editions of the five deep documents, one page per English page. |
 
 ## What it does not do
 
