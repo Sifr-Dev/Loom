@@ -1,4 +1,5 @@
 # Configuration
+**English** | [العربية](ar/CONFIGURATION.md)
 
 Loom reads `loom.config.json` from the working directory. Secrets never live in
 this file: each secret is named by the environment variable that holds it. The

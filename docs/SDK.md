@@ -1,4 +1,5 @@
 # Loom SDK (`@sifr-dev/loom`)
+**English** | [العربية](ar/SDK.md)
 
 Loom is a TypeScript SDK that turns public GitHub repositories into
 deterministic snapshots, precise change diffs, and typed website data. The CLI
