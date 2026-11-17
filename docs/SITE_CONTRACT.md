@@ -1,4 +1,5 @@
 # Site consumer contract (`loom/site@1`)
+
 **English** | [العربية](ar/SITE_CONTRACT.md)
 
 Loom is the sole source of project data for a portfolio site. The site does not
