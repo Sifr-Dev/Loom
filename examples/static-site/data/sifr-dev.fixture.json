@@ -131,7 +131,7 @@
           "commit": {
             "author": {
               "date": "2025-01-06T19:10:41Z",
-              "name": "Mohamed Salahi"
+              "name": "Mohamed Salahy"
             },
             "message": "style(schema): restore the compact schema formatting\n\nThe previous commit reindented the whole document. This keeps the one-line\nobjects the file uses and leaves only the `$id` change."
           },
