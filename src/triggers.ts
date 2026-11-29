@@ -108,7 +108,7 @@ export function planTriggers(configs: readonly TriggerConfig[], context: Trigger
           headers: {
             "content-type": "application/json",
             accept: "application/vnd.github+json",
-            authorization: token ? "Bearer …" : "<missing>",
+            authorization: token ? "Bearer <redacted>" : "<missing>",
             "x-github-api-version": "2022-11-28",
           },
           body: JSON.stringify({

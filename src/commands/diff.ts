@@ -90,7 +90,7 @@ export async function runDiffCommand(ctx: CliContext, flags: Record<string, Flag
   const json = isSet(flags, "json");
   try {
     const { config } = await configFrom(ctx, flags);
-    const store = await storeFrom(ctx, flags, config);
+    const store = await storeFrom(ctx, flags, config, { create: false });
     const fromRef = flag(flags, "from") ?? "HEAD";
     const toRef = flag(flags, "to") ?? "remote";
 

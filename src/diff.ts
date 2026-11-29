@@ -97,7 +97,8 @@ function eventFor(entity: Entity, kind: DiffEventKind, previous?: Entity): DiffE
     entity: entity.kind,
     repo: entity.repo,
     fingerprint: kind === "removed" ? null : entity.fingerprint,
-    previousFingerprint: kind === "added" ? null : (previous?.fingerprint ?? null),
+    previousFingerprint:
+      kind === "added" ? null : kind === "removed" ? entity.fingerprint : (previous?.fingerprint ?? null),
   };
   if (kind === "updated" && previous) {
     return {
