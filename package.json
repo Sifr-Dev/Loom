@@ -1,0 +1,40 @@
+{
+  "name": "loom",
+  "version": "0.1.0",
+  "description": "Public repository synchronization engine: deterministic GitHub snapshots, change-only rebuilds, signed webhooks.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Mohamed Salahi <264395179+mohamedsalahi@users.noreply.github.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Sifr-Dev/Loom.git"
+  },
+  "homepage": "https://github.com/Sifr-Dev/Loom",
+  "keywords": [
+    "github",
+    "snapshot",
+    "webhook",
+    "etag",
+    "bun"
+  ],
+  "bin": {
+    "loom": "./src/cli.ts"
+  },
+  "engines": {
+    "bun": ">=1.1"
+  },
+  "scripts": {
+    "loom": "bun src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "build": "bun build src/cli.ts --target bun --outdir dist --minify",
+    "verify": "bun run typecheck && bun run test && bun run build && bun run demo:sync && bun run demo:determinism",
+    "demo:sync": "bun src/cli.ts sync --fixture fixtures/github --store .loom-demo --json",
+    "demo:determinism": "bun scripts/determinism.ts",
+    "demo:serve": "bun src/cli.ts serve --fixture fixtures/github --store .loom-demo --port 8787 --secret-env LOOM_WEBHOOK_SECRET"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}
