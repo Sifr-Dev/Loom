@@ -257,22 +257,38 @@ export class SnapshotStore {
               canonical === text,
               canonical === text ? "byte-identical to canonical form" : "blob is not canonical JSON",
             );
-            check("snapshot-schema", parsed.schema === SNAPSHOT_SCHEMA, `schema=${String(parsed.schema)}`);
+
+            const shapeOk =
+              parsed.schema === SNAPSHOT_SCHEMA &&
+              Array.isArray(parsed.repos) &&
+              Array.isArray(parsed.errors) &&
+              parsed.source !== null &&
+              typeof parsed.source === "object";
+            check(
+              "snapshot-schema",
+              shapeOk,
+              shapeOk ? `schema=${String(parsed.schema)}` : `malformed payload; schema=${String(parsed.schema)}`,
+            );
 
             const recomputed = snapshotId(parsed);
             check("snapshot-id", recomputed === current, recomputed === current ? current : recomputed);
 
-            const expected = snapshotStats(parsed);
-            check(
-              "manifest-stats",
-              JSON.stringify(expected) === JSON.stringify(manifest.stats),
-              `expected ${JSON.stringify(expected)}`,
-            );
+            if (shapeOk) {
+              const expected = snapshotStats(parsed);
+              check(
+                "manifest-stats",
+                JSON.stringify(expected) === JSON.stringify(manifest.stats),
+                `expected ${JSON.stringify(expected)}`,
+              );
 
-            const repoIds = parsed.repos.map((repo) => repo.id);
-            const sorted = [...repoIds].sort();
-            const ordered = repoIds.every((id, index) => id === sorted[index]);
-            check("snapshot-order", ordered, ordered ? "repositories sorted by id" : "repositories out of order");
+              const repoIds = parsed.repos.map((repo) => repo.id);
+              const sorted = [...repoIds].sort();
+              const ordered = repoIds.every((id, index) => id === sorted[index]);
+              check("snapshot-order", ordered, ordered ? "repositories sorted by id" : "repositories out of order");
+            } else {
+              check("manifest-stats", false, "payload has no repos array");
+              check("snapshot-order", false, "payload has no repos array");
+            }
 
             check(
               "no-secrets",
