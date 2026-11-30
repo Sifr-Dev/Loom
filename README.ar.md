@@ -2,7 +2,7 @@
 
 # Loom
 
-**محرّك مزامنة للمستودعات العامة. يقرأ Loom حالة GitHub العامة في لقطة (snapshot) حتمية معنونة بالمحتوى، ولا يُطلق إعادة بناء إلا عندما تتغيّر تلك الحالة فعلًا.**
+**إطار TypeScript (SDK) لمزامنة مستودعات GitHub العامة في لقطات (snapshots) حتمية معنونة بالمحتوى، يُصدر سجل بيانات موقع ثابتًا (JSON أو وحدةً مطبوعة الأنواع) ولا يُطلق إعادة بناء إلا عندما تتغيّر الحالة فعلًا. استخدمه كـ SDK أو عبر CLI.**
 
 <img src="assets/negative-mark.svg" alt="Negative" width="64" height="64">
 
@@ -101,6 +101,25 @@ bun src/cli.ts sync --json
 bun src/cli.ts sync --dispatch    # fire configured triggers if the snapshot changed
 ```
 
+## استخدامه كـ SDK
+
+```ts
+import { Loom } from "@sifr-dev/loom";
+
+const loom = await Loom.open("loom.config.json", { token: process.env.GITHUB_TOKEN });
+loom.subscribe((event) => {
+  if (event.type === "sync") console.log(event.outcome.status, event.outcome.diff.summary);
+});
+const outcome = await loom.sync({ dispatch: true });
+const record = await loom.siteRecord();     // loom/site@1
+const module = await loom.siteModule();     // PROJECTS + enrich() مطبوعة الأنواع
+await loom.close();
+```
+
+تُوثّق الإضافات (plugins) ودورة الحياة و`verifyWebhook` وصلاحيات PAT والفروق بين
+الاستقصاء (polling) وخطّافات الويب في [docs/SDK.md](docs/SDK.md)، والاستهلاك
+الآمن للتوكن يبقى عبر متغيّرات البيئة فقط.
+
 ## الأوامر
 
 | الأمر | ما يفعله | الخروج |
@@ -108,7 +127,7 @@ bun src/cli.ts sync --dispatch    # fire configured triggers if the snapshot cha
 | `loom sync` | يجلب، ويقارن بـ HEAD، ويثبّت عند التغيير فقط، ويُطلق الخطّافات اختياريًا | 0، 1، 6 جزئي، 8 مشغول |
 | `loom watch` | يكرّر `sync` على فترة زمنية بطلبات شرطية | 0، 1، 6 |
 | `loom serve` | مستقبل خطّافات ويب؛ يتحقّق، ويصفّ، ويزامن، ويُطلق، ويُصرّف عند الإشارة | 0 عند إيقاف نظيف |
-| `loom export` | يُصدر سجل `loom/site@1` الحتمي؛ `--check` يحكم إعادة النشر | 0، 7 قديم |
+| `loom export` | يُصدر `loom/site@1` كـ JSON أو وحدةً مطبوعة الأنواع (`--format ts`)؛ `--check` يحكم إعادة النشر | 0، 7 قديم |
 | `loom diff` | يقارن `--from` (الافتراضي `HEAD`) مع `--to` (الافتراضي `remote`) | 0 متغيّر، 7 بلا تغيير |
 | `loom verify` | يعيد تجزئة كل blob، ويعيد فحص البيان والترتيب، ويفحص بحثًا عن أسرار | 0، و3 عند الفشل |
 | `loom snapshot` | يقرأ المصدر ويطبع اللقطة أو يكتبها دون تثبيت | 0 |

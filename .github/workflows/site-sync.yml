@@ -3,7 +3,8 @@ name: Site sync
 # The automatic redeploy path:
 #   1. poll public GitHub state with conditional requests (cheap when unchanged)
 #   2. commit once only when the snapshot changed
-#   3. publish the deterministic `loom/site@1` record on the `loom-data` branch
+#   3. publish the deterministic `loom/site@1` record and typed `projects.ts`
+#      module on the `loom-data` branch
 #   4. dispatch the site repository exactly once, with the snapshot id as the
 #      idempotency key. The site never reads GitHub and has no hand-authored
 #      project dossier.
@@ -74,8 +75,10 @@ jobs:
           echo "status=$status" >> "$GITHUB_OUTPUT"
           echo "snapshot=$snapshot" >> "$GITHUB_OUTPUT"
 
-      - name: Export the site record
-        run: bun src/cli.ts export --out site.json
+      - name: Export the site record and typed module
+        run: |
+          bun src/cli.ts export --out site.json
+          bun src/cli.ts export --format ts --out projects.ts --package @sifr-dev/loom
 
       - name: Publish the record to the loom-data branch
         run: |
@@ -87,12 +90,12 @@ jobs:
             git -C "$worktree" checkout --orphan loom-data
             git -C "$worktree" rm -rf . >/dev/null 2>&1 || true
           fi
-          cp site.json "$worktree/site.json"
+          cp site.json projects.ts "$worktree/"
           git -C "$worktree" config user.name "Loom"
           git -C "$worktree" config user.email "loom@users.noreply.github.com"
-          git -C "$worktree" add site.json
+          git -C "$worktree" add site.json projects.ts
           if git -C "$worktree" diff --cached --quiet; then
-            echo "site record is byte-identical; nothing to publish"
+            echo "site artifacts are byte-identical; nothing to publish"
           else
             git -C "$worktree" commit -m "data: site record for ${{ steps.sync.outputs.snapshot }}"
             git -C "$worktree" push origin HEAD:loom-data
@@ -107,7 +110,8 @@ jobs:
           gh api "repos/${SITE_REPO}/dispatches" \
             -f event_type="loom-sync" \
             -f "client_payload[snapshot]=${{ steps.sync.outputs.snapshot }}" \
-            -f "client_payload[site_record]=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/loom-data/site.json"
+            -f "client_payload[site_record]=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/loom-data/site.json" \
+            -f "client_payload[site_module]=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/loom-data/projects.ts"
 
       - name: Explain a skipped dispatch
         if: steps.sync.outputs.status == 'created' && vars.SITE_REPO == ''
