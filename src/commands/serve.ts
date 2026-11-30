@@ -54,7 +54,6 @@ export async function runServeCommand(ctx: CliContext, flags: Record<string, Fla
     config.serve.pollIntervalSeconds = Math.max(0, pollInterval);
     config.serve.queueDepth = Math.max(1, queueDepth);
     config.serve.shutdownTimeoutSeconds = Math.max(1, shutdownTimeout);
-
     const opened = await DeliveryLog.openWithRecovery(store.webhookStatePath);
     if (opened.quarantined) {
       err(ctx, `loom serve: webhook state was corrupt; quarantined at ${opened.quarantined}`);
@@ -74,7 +73,7 @@ export async function runServeCommand(ctx: CliContext, flags: Record<string, Fla
 
     const fixture = fixtureFrom(ctx, flags);
     const token = tokenFrom(ctx, flags);
-    const syncOptions = {
+    const baseSyncOptions = {
       config,
       store,
       fixtureDir: fixture,
@@ -84,14 +83,27 @@ export async function runServeCommand(ctx: CliContext, flags: Record<string, Fla
       lock: true,
       env: ctx.env,
       ...(logger ? { logger } : {}),
-    } as const;
+    };
+
+    const runQueuedSync = async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(
+        () => controller.abort(new Error("sync deadline exceeded")),
+        config.serve.syncTimeoutSeconds * 1000,
+      );
+      try {
+        return await runSync({ ...baseSyncOptions, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    };
 
     const handler = createHandler({
       receiver,
       config,
       store,
-      onSync: () => runSync(syncOptions),
-      onPoll: () => runSync(syncOptions),
+      onSync: runQueuedSync,
+      onPoll: runQueuedSync,
       ...(logger ? { logger } : {}),
     });
 

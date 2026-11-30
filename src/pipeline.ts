@@ -257,16 +257,19 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
       }
     } else if (options.dispatch) {
       // Unchanged state can still have a pending deploy from a crash or a
-      // failed trigger. Reconcile it without committing anything new.
+      // failed trigger. Reconcile it without committing anything new. Compare
+      // against the committed head, not the candidate: a retained fetch error
+      // changes the candidate id but not what the store actually holds.
+      const headId = previous?.id ?? computed.snapshot.id;
       const pending = await store.readOutbox();
-      if (pending && pending.snapshot === computed.snapshot.id) {
+      if (pending && pending.snapshot === headId) {
         const result = await dispatchPendingOutbox(store, pending, options);
         triggers = result.triggers;
         outbox = result.outbox;
       } else if (pending) {
         options.logger?.("dropping stale outbox for a superseded snapshot", {
           outbox: pending.snapshot,
-          head: computed.snapshot.id,
+          head: headId,
         });
         await store.clearOutbox();
       }
