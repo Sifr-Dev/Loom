@@ -288,7 +288,7 @@ $ curl -s localhost:8787/healthz
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 212 اختبارًا، 21 ملفًا
+bun test               # 214 اختبارًا، 22 ملفًا
 bun run build          # bundles src/cli.ts to dist/cli.js
 bun run demo:determinism
 bun run bench          # دليل مقاس للطلبات الشرطية وإعادة النشر
