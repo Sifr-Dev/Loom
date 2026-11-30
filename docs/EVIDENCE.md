@@ -11,7 +11,7 @@ $ bun run typecheck
 tsc --noEmit                                  # clean, strict + noUncheckedIndexedAccess
 
 $ bun test
-181 pass, 0 fail, 810 expect() calls across 16 files
+184 pass, 0 fail, 821 expect() calls across 17 files
 
 $ bun run build
 Bundled 41 modules; dist/cli.js ~86 KB
