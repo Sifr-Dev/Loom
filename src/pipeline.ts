@@ -130,6 +130,7 @@ export async function computeSnapshot(options: SourceOptions): Promise<ComputedS
     repos: requests,
     releases: options.config.releases,
     includeLatestCommit: options.config.includeLatestCommit,
+    collect: options.config.collect,
     ...(options.tolerateErrors ? { tolerateErrors: true } : {}),
     ...(options.previous ? { previous: options.previous } : {}),
     ...(options.concurrency ? { concurrency: options.concurrency } : {}),

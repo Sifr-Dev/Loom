@@ -1,13 +1,20 @@
 import { assertRepoRequest, assertPublicRepo } from "./guard.ts";
 import type { GitHubClient } from "./client.ts";
 import type {
+  BranchSnapshot,
+  CiSnapshot,
+  CommitCommentSnapshot,
   HeadSnapshot,
+  IssueCommentSnapshot,
+  ReadmeSnapshot,
   ReleaseSnapshot,
   RepoSnapshot,
   SnapshotError,
   SnapshotPayload,
   SnapshotSource,
+  WorkflowSnapshot,
 } from "../types.ts";
+import type { CollectConfig } from "../config.ts";
 import { LoomError, describeError } from "../errors.ts";
 import { SNAPSHOT_SCHEMA } from "../types.ts";
 import { CancelledError, mapLimitSettled } from "../concurrency.ts";
@@ -18,6 +25,8 @@ export type CollectOptions = {
   /** Releases per repository; zero disables the releases endpoint. */
   releases?: number;
   includeLatestCommit?: boolean;
+  /** Opt-in enrichment sources; every list is bounded by its limit. */
+  collect?: CollectConfig;
   /** Keep going when a repository fails, recording the failure in `errors`. */
   tolerateErrors?: boolean;
   /** Previous payload, used to retain a good copy when a fetch fails. */
@@ -94,6 +103,120 @@ function parseHead(value: unknown): HeadSnapshot | null {
   };
 }
 
+/** Fetch a resource that may legitimately be absent (no README, no issues). */
+async function optional<T>(fn: () => Promise<T>): Promise<T | null> {
+  try {
+    return await fn();
+  } catch (error) {
+    if (error instanceof LoomError && (error.detail["status"] === 404 || error.detail["status"] === 410)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+function parseReadme(value: unknown, excerptChars: number): ReadmeSnapshot | null {
+  const raw = record(value);
+  if (!raw) return null;
+  const path = text(raw["path"]) ?? text(raw["name"]);
+  const sha = text(raw["sha"]);
+  if (!path || !sha) return null;
+  const encoding = text(raw["encoding"]);
+  let excerpt: string | null = null;
+  const content = text(raw["content"]);
+  if (content && excerptChars > 0) {
+    // Decode only as much as the excerpt needs: base64 is ~4/3 of the raw size.
+    const encodedSlice = content.slice(0, Math.ceil((excerptChars * 4) / 3) + 8);
+    try {
+      const decoded = Buffer.from(encodedSlice, "base64").toString("utf8");
+      excerpt = decoded.slice(0, excerptChars).replace(/\s+$/u, "");
+      if (excerpt.length === 0) excerpt = null;
+    } catch {
+      excerpt = null;
+    }
+  }
+  return {
+    path,
+    sha,
+    size: count(raw["size"]),
+    encoding,
+    htmlUrl: text(raw["html_url"]),
+    downloadUrl: text(raw["download_url"]),
+    excerpt,
+  };
+}
+
+function parseBranch(value: unknown, defaultBranch: string): BranchSnapshot | null {
+  const raw = record(value);
+  if (!raw) return null;
+  const name = text(raw["name"]);
+  const commit = record(raw["commit"]) ?? {};
+  const sha = text(commit["sha"]);
+  if (!name || !sha) return null;
+  return { name, sha, protected: flag(raw["protected"]), default: name === defaultBranch };
+}
+
+function parseCommitComment(value: unknown): CommitCommentSnapshot | null {
+  const raw = record(value);
+  if (!raw) return null;
+  const id = typeof raw["id"] === "number" || typeof raw["id"] === "string" ? raw["id"] : null;
+  if (id === null) return null;
+  const user = record(raw["user"]) ?? {};
+  return {
+    id,
+    body: text(raw["body"]) ?? "",
+    author: text(user["login"]),
+    createdAt: text(raw["created_at"]),
+    url: text(raw["html_url"]),
+    commitSha: text(raw["commit_id"]),
+  };
+}
+
+function parseIssueComment(value: unknown): IssueCommentSnapshot | null {
+  const raw = record(value);
+  if (!raw) return null;
+  const id = typeof raw["id"] === "number" || typeof raw["id"] === "string" ? raw["id"] : null;
+  if (id === null) return null;
+  const user = record(raw["user"]) ?? {};
+  const issueUrl = text(raw["issue_url"]);
+  const issueNumber = issueUrl === null ? null : Number.parseInt(issueUrl.slice(issueUrl.lastIndexOf("/") + 1), 10);
+  return {
+    id,
+    body: text(raw["body"]) ?? "",
+    author: text(user["login"]),
+    createdAt: text(raw["created_at"]),
+    url: text(raw["html_url"]),
+    issueNumber: Number.isFinite(issueNumber) ? issueNumber : null,
+  };
+}
+
+function parseWorkflow(value: unknown): WorkflowSnapshot | null {
+  const raw = record(value);
+  if (!raw) return null;
+  const id = typeof raw["id"] === "number" || typeof raw["id"] === "string" ? raw["id"] : null;
+  const name = text(raw["name"]);
+  const path = text(raw["path"]);
+  if (id === null || !name || !path) return null;
+  return { id, name, path, state: text(raw["state"]) ?? "unknown" };
+}
+
+function parseCi(value: unknown): CiSnapshot | null {
+  const raw = record(value);
+  if (!raw) return null;
+  const id = typeof raw["id"] === "number" || typeof raw["id"] === "string" ? raw["id"] : null;
+  if (id === null) return null;
+  return {
+    workflow: text(raw["name"]),
+    runId: id,
+    status: text(raw["status"]),
+    conclusion: text(raw["conclusion"]),
+    branch: text(raw["head_branch"]),
+    sha: text(raw["head_sha"]),
+    url: text(raw["html_url"]),
+    updatedAt: text(raw["updated_at"]),
+  };
+}
+
 async function collectRepo(options: CollectOptions, requested: string): Promise<RepoSnapshot> {
   const { client } = options;
   const metaResponse = await client.get<unknown>(`/repos/${requested}`);
@@ -139,6 +262,87 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
     head = parseHead(list(response.body)[0]);
   }
 
+  // Opt-in, bounded enrichment. Only present keys are emitted so a snapshot
+  // produced with the defaults is byte-identical to the pre-SDK shape.
+  const collect = options.collect;
+  const extra: Pick<
+    RepoSnapshot,
+    "readme" | "branches" | "commitComments" | "issueComments" | "workflows" | "ci"
+  > = {};
+
+  if (collect?.readme) {
+    const response = await optional(() => client.get<unknown>(`/repos/${requested}/readme`));
+    extra.readme = response?.body ? parseReadme(response.body, collect.readmeExcerptChars) : null;
+  }
+
+  if (collect?.branches) {
+    const response = await optional(() =>
+      client.get<unknown>(`/repos/${requested}/branches?per_page=${collect.branchLimit}`),
+    );
+    const branches: BranchSnapshot[] = [];
+    for (const entry of list(response?.body)) {
+      const branch = parseBranch(entry, defaultBranch);
+      if (branch) branches.push(branch);
+    }
+    // Opted-in branches can sit beyond the first page; fetch each bounded
+    // request individually so a branch is never silently missing.
+    for (const name of collect.extraBranches) {
+      if (branches.length >= collect.branchLimit) break;
+      if (branches.some((branch) => branch.name === name)) continue;
+      const one = await optional(() =>
+        client.get<unknown>(`/repos/${requested}/branches/${encodeURIComponent(name)}`),
+      );
+      const branch = one?.body ? parseBranch(one.body, defaultBranch) : null;
+      if (branch) branches.push(branch);
+    }
+    if (!branches.some((branch) => branch.default) && branches.length < collect.branchLimit) {
+      const one = await optional(() =>
+        client.get<unknown>(`/repos/${requested}/branches/${encodeURIComponent(defaultBranch)}`),
+      );
+      const branch = one?.body ? parseBranch(one.body, defaultBranch) : null;
+      if (branch) branches.push(branch);
+    }
+    extra.branches = branches.slice(0, collect.branchLimit);
+  }
+
+  if (collect?.commitComments && collect.commitCommentLimit > 0) {
+    const response = await optional(() =>
+      client.get<unknown>(`/repos/${requested}/comments?per_page=${collect.commitCommentLimit}`),
+    );
+    extra.commitComments = list(response?.body)
+      .map(parseCommitComment)
+      .filter((comment): comment is CommitCommentSnapshot => comment !== null)
+      .slice(0, collect.commitCommentLimit);
+  }
+
+  if (collect?.issueComments && collect.issueCommentLimit > 0) {
+    const response = await optional(() =>
+      client.get<unknown>(`/repos/${requested}/issues/comments?per_page=${collect.issueCommentLimit}`),
+    );
+    extra.issueComments = list(response?.body)
+      .map(parseIssueComment)
+      .filter((comment): comment is IssueCommentSnapshot => comment !== null)
+      .slice(0, collect.issueCommentLimit);
+  }
+
+  if (collect?.workflows) {
+    const [definitions, runs] = await Promise.all([
+      optional(() => client.get<unknown>(`/repos/${requested}/actions/workflows?per_page=${collect.workflowLimit}`)),
+      optional(() =>
+        client.get<unknown>(
+          `/repos/${requested}/actions/runs?branch=${encodeURIComponent(defaultBranch)}&per_page=${collect.ciRuns}`,
+        ),
+      ),
+    ]);
+    const definitionBody = record(definitions?.body) ?? {};
+    extra.workflows = list(definitionBody["workflows"])
+      .map(parseWorkflow)
+      .filter((workflow): workflow is WorkflowSnapshot => workflow !== null)
+      .slice(0, collect.workflowLimit);
+    const runBody = record(runs?.body) ?? {};
+    extra.ci = parseCi(list(runBody["workflow_runs"])[0]);
+  }
+
   const licenseRecord = record(meta["license"]);
   return {
     id: identity.fullName.toLowerCase(),
@@ -163,6 +367,7 @@ async function collectRepo(options: CollectOptions, requested: string): Promise<
     visibility: "public",
     releases,
     head,
+    ...extra,
   };
 }
 
@@ -226,6 +431,29 @@ export async function collectSnapshot(options: CollectOptions): Promise<Snapshot
 
   if (hardFailure) throw hardFailure;
 
+  const collect = options.collect;
+  const collectSource =
+    collect &&
+    (collect.readme ||
+      collect.branches ||
+      collect.commitComments ||
+      collect.issueComments ||
+      collect.workflows)
+      ? {
+          readme: collect.readme,
+          branches: collect.branches,
+          extraBranches: [...collect.extraBranches].sort(),
+          branchLimit: collect.branchLimit,
+          commitComments: collect.commitComments,
+          commitCommentLimit: collect.commitCommentLimit,
+          issueComments: collect.issueComments,
+          issueCommentLimit: collect.issueCommentLimit,
+          workflows: collect.workflows,
+          workflowLimit: collect.workflowLimit,
+          ciRuns: collect.ciRuns,
+        }
+      : undefined;
+
   // Keep the declared order so `source.repos` stays a function of config, not
   // of which request happened to finish first.
   return {
@@ -236,6 +464,7 @@ export async function collectSnapshot(options: CollectOptions): Promise<Snapshot
       repos: requests,
       releases: options.releases ?? 0,
       includeLatestCommit: options.includeLatestCommit !== false,
+      ...(collectSource ? { collect: collectSource } : {}),
       ...(options.discovery ? { discovery: options.discovery } : {}),
     },
     repos,

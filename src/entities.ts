@@ -1,7 +1,16 @@
 import { digestOf } from "./digest.ts";
 import type { RepoSnapshot, SnapshotPayload } from "./types.ts";
 
-export type EntityKind = "repo" | "release" | "head";
+export type EntityKind =
+  | "repo"
+  | "release"
+  | "head"
+  | "readme"
+  | "branch"
+  | "commit-comment"
+  | "issue-comment"
+  | "workflow"
+  | "ci";
 
 export type Entity = {
   /** Stable id across snapshots: `repo:owner/name`, `release:owner/name@tag`, `head:owner/name`. */
@@ -16,7 +25,17 @@ export type Entity = {
 
 /** Repository metadata without the nested entities that diff separately. */
 export function repoFields(repo: RepoSnapshot): Record<string, unknown> {
-  const { releases: _releases, head: _head, ...fields } = repo;
+  const {
+    releases: _releases,
+    head: _head,
+    readme: _readme,
+    branches: _branches,
+    commitComments: _commitComments,
+    issueComments: _issueComments,
+    workflows: _workflows,
+    ci: _ci,
+    ...fields
+  } = repo;
   return fields;
 }
 
@@ -32,18 +51,57 @@ export function headEntityId(repo: string): string {
   return `head:${repo.toLowerCase()}`;
 }
 
+export function readmeEntityId(repo: string): string {
+  return `readme:${repo.toLowerCase()}`;
+}
+
+export function branchEntityId(repo: string, branch: string): string {
+  return `branch:${repo.toLowerCase()}@${branch}`;
+}
+
+export function commitCommentEntityId(repo: string, id: number | string): string {
+  return `commit-comment:${repo.toLowerCase()}@${id}`;
+}
+
+export function issueCommentEntityId(repo: string, id: number | string): string {
+  return `issue-comment:${repo.toLowerCase()}@${id}`;
+}
+
+export function workflowEntityId(repo: string, id: number | string): string {
+  return `workflow:${repo.toLowerCase()}@${id}`;
+}
+
+export function ciEntityId(repo: string): string {
+  return `ci:${repo.toLowerCase()}`;
+}
+
+const KIND_BY_PREFIX: readonly [string, EntityKind][] = [
+  ["commit-comment:", "commit-comment"],
+  ["issue-comment:", "issue-comment"],
+  ["release:", "release"],
+  ["branch:", "branch"],
+  ["workflow:", "workflow"],
+  ["readme:", "readme"],
+  ["head:", "head"],
+  ["repo:", "repo"],
+  ["ci:", "ci"],
+];
+
 export function entityKindOf(id: string): EntityKind | null {
-  if (id.startsWith("repo:")) return "repo";
-  if (id.startsWith("release:")) return "release";
-  if (id.startsWith("head:")) return "head";
+  for (const [prefix, kind] of KIND_BY_PREFIX) {
+    if (id.startsWith(prefix)) return kind;
+  }
   return null;
 }
+
+/** Entity kinds whose id carries a `@`-separated discriminator after the repo. */
+const AT_KINDS = new Set<EntityKind>(["release", "branch", "commit-comment", "issue-comment", "workflow"]);
 
 export function repoOfEntityId(id: string): string | null {
   const kind = entityKindOf(id);
   if (kind === null) return null;
   const rest = id.slice(id.indexOf(":") + 1);
-  if (kind === "release") {
+  if (AT_KINDS.has(kind)) {
     const at = rest.lastIndexOf("@");
     return at === -1 ? rest : rest.slice(0, at);
   }
@@ -78,6 +136,60 @@ export function entitiesFromSnapshot(payload: SnapshotPayload): Map<string, Enti
           repo: repo.id,
           ...repo.head,
         }),
+      );
+    }
+
+    if (repo.readme) {
+      out.set(
+        readmeEntityId(repo.id),
+        entity("readme", readmeEntityId(repo.id), repo.id, { repo: repo.id, ...repo.readme }),
+      );
+    }
+
+    for (const branch of repo.branches ?? []) {
+      out.set(
+        branchEntityId(repo.id, branch.name),
+        entity("branch", branchEntityId(repo.id, branch.name), repo.id, {
+          repo: repo.id,
+          ...branch,
+        }),
+      );
+    }
+
+    for (const comment of repo.commitComments ?? []) {
+      out.set(
+        commitCommentEntityId(repo.id, comment.id),
+        entity("commit-comment", commitCommentEntityId(repo.id, comment.id), repo.id, {
+          repo: repo.id,
+          ...comment,
+        }),
+      );
+    }
+
+    for (const comment of repo.issueComments ?? []) {
+      out.set(
+        issueCommentEntityId(repo.id, comment.id),
+        entity("issue-comment", issueCommentEntityId(repo.id, comment.id), repo.id, {
+          repo: repo.id,
+          ...comment,
+        }),
+      );
+    }
+
+    for (const workflow of repo.workflows ?? []) {
+      out.set(
+        workflowEntityId(repo.id, workflow.id),
+        entity("workflow", workflowEntityId(repo.id, workflow.id), repo.id, {
+          repo: repo.id,
+          ...workflow,
+        }),
+      );
+    }
+
+    if (repo.ci) {
+      out.set(
+        ciEntityId(repo.id),
+        entity("ci", ciEntityId(repo.id), repo.id, { repo: repo.id, ...repo.ci }),
       );
     }
   }

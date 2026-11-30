@@ -68,15 +68,17 @@ export function resolveRepoAlias(repo: string, aliases: Record<string, string>):
 /**
  * Rewrite an entity id through the alias table. A release keeps its tag while
  * its repository part is renamed, so `release:old@v1` becomes `release:new@v1`.
+ * Every id kind that carries an `@` discriminator is rewritten the same way.
  */
 export function rewriteEntityId(id: string, aliases: Record<string, string>): string {
   const repo = repoOfEntityId(id);
   if (repo === null) return id;
   const resolved = resolveRepoAlias(repo, aliases);
   if (resolved === repo) return id;
-  if (id.startsWith("repo:")) return `repo:${resolved}`;
-  if (id.startsWith("head:")) return `head:${resolved}`;
-  return id.replace(`release:${repo}@`, `release:${resolved}@`);
+  const colon = id.indexOf(":");
+  const rest = id.slice(colon + 1);
+  const at = rest.lastIndexOf("@");
+  return at === -1 ? `${id.slice(0, colon)}:${resolved}` : `${id.slice(0, colon)}:${resolved}@${rest.slice(at + 1)}`;
 }
 
 function changedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {

@@ -1,0 +1,401 @@
+{
+  "baseUrl": "https://api.github.com",
+  "routes": {
+    "GET /repos/Sifr-Dev/Loom": {
+      "body": {
+        "archived": false,
+        "created_at": "2026-11-25T12:00:00Z",
+        "default_branch": "main",
+        "description": "Public repository synchronization engine with deterministic snapshots",
+        "disabled": false,
+        "fork": false,
+        "forks_count": 1,
+        "full_name": "Sifr-Dev/Loom",
+        "homepage": null,
+        "html_url": "https://github.com/Sifr-Dev/Loom",
+        "id": 900002,
+        "language": "TypeScript",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit"
+        },
+        "name": "Loom",
+        "node_id": "R_900002",
+        "open_issues_count": 3,
+        "owner": {
+          "html_url": "https://github.com/Sifr-Dev",
+          "id": 1000,
+          "login": "Sifr-Dev",
+          "type": "Organization"
+        },
+        "private": false,
+        "pushed_at": "2026-11-29T07:15:00Z",
+        "size": 512,
+        "stargazers_count": 7,
+        "subscribers_count": 1,
+        "topics": [
+          "github",
+          "snapshot",
+          "webhook",
+          "etag"
+        ],
+        "updated_at": "2026-11-29T07:15:00Z",
+        "url": "https://api.github.com/repos/Sifr-Dev/Loom",
+        "visibility": "public",
+        "watchers": 7,
+        "watchers_count": 7
+      },
+      "etag": "\"loom-repo-1\""
+    },
+    "GET /repos/Sifr-Dev/Loom/actions/runs?branch=main&per_page=5": {
+      "body": {
+        "total_count": 1,
+        "workflow_runs": [
+          {
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "1111111111111111111111111111111111111111",
+            "html_url": "https://github.com/Sifr-Dev/Loom/actions/runs/6001",
+            "id": 6001,
+            "name": "CI",
+            "status": "completed",
+            "updated_at": "2026-11-27T18:45:00Z"
+          }
+        ]
+      },
+      "etag": "\"loom-ci-runs-1\""
+    },
+    "GET /repos/Sifr-Dev/Loom/actions/workflows?per_page=10": {
+      "body": {
+        "total_count": 1,
+        "workflows": [
+          {
+            "id": 5001,
+            "name": "CI",
+            "path": ".github/workflows/ci.yml",
+            "state": "active"
+          }
+        ]
+      },
+      "etag": "\"loom-workflows-1\""
+    },
+    "GET /repos/Sifr-Dev/Loom/branches?per_page=10": {
+      "body": [
+        {
+          "commit": {
+            "sha": "1111111111111111111111111111111111111111"
+          },
+          "name": "main",
+          "protected": true
+        },
+        {
+          "commit": {
+            "sha": "2222222222222222222222222222222222222222"
+          },
+          "name": "next",
+          "protected": false
+        }
+      ],
+      "etag": "\"loom-branches-1\""
+    },
+    "GET /repos/Sifr-Dev/Loom/comments?per_page=20": {
+      "body": [
+        {
+          "body": "Nice commit",
+          "commit_id": "1111111111111111111111111111111111111111",
+          "created_at": "2026-11-27T10:00:00Z",
+          "html_url": "https://github.com/Sifr-Dev/Loom/commit/1#commitcomment-70001",
+          "id": 70001,
+          "user": {
+            "login": "reviewer"
+          }
+        },
+        {
+          "body": "Follow-up",
+          "commit_id": "1111111111111111111111111111111111111111",
+          "created_at": "2026-11-27T12:00:00Z",
+          "html_url": "https://github.com/Sifr-Dev/Loom/commit/1#commitcomment-70002",
+          "id": 70002,
+          "user": {
+            "login": "maintainer"
+          }
+        }
+      ],
+      "etag": "\"loom-commit-comments-1\""
+    },
+    "GET /repos/Sifr-Dev/Loom/commits?per_page=1&sha=main": {
+      "body": [
+        {
+          "commit": {
+            "author": {
+              "date": "2026-11-29T07:14:00Z",
+              "name": "Mohamed Salahi"
+            },
+            "message": "feat: content-addressed snapshot store"
+          },
+          "html_url": "https://github.com/Sifr-Dev/Loom/commit/b7e1d2c3a4f5061728394a5b6c7d8e9f0a1b2c3d",
+          "sha": "b7e1d2c3a4f5061728394a5b6c7d8e9f0a1b2c3d"
+        }
+      ],
+      "etag": "\"loom-head-1\""
+    },
+    "GET /repos/Sifr-Dev/Loom/issues/comments?per_page=20": {
+      "body": [
+        {
+          "body": "Tracking this",
+          "created_at": "2026-11-26T09:00:00Z",
+          "html_url": "https://github.com/Sifr-Dev/Loom/issues/1#issuecomment-80001",
+          "id": 80001,
+          "issue_url": "https://api.github.com/repos/Sifr-Dev/Loom/issues/1",
+          "user": {
+            "login": "user1"
+          }
+        }
+      ],
+      "etag": "\"loom-issue-comments-1\""
+    },
+    "GET /repos/Sifr-Dev/Loom/languages": {
+      "body": {
+        "JavaScript": 9216,
+        "TypeScript": 184320
+      },
+      "etag": "\"loom-languages-1\""
+    },
+    "GET /repos/Sifr-Dev/Loom/readme": {
+      "body": {
+        "content": "IyBMb29tCgpHZW5lcmljIFJFQURNRSBmb3IgU2lmci1EZXYvTG9vbS4K",
+        "download_url": "https://raw.githubusercontent.com/Sifr-Dev/Loom/main/README.md",
+        "encoding": "base64",
+        "html_url": "https://github.com/Sifr-Dev/Loom/blob/main/README.md",
+        "name": "README.md",
+        "path": "README.md",
+        "sha": "loomreadme0000000000000000000000000000000000000000",
+        "size": 120
+      },
+      "etag": "\"loom-readme-1\""
+    },
+    "GET /repos/Sifr-Dev/Loom/releases?per_page=3": {
+      "body": [
+        {
+          "draft": false,
+          "html_url": "https://github.com/Sifr-Dev/Loom/releases/tag/v0.1.0",
+          "id": 32001,
+          "name": "Loom 0.1.0",
+          "prerelease": false,
+          "published_at": "2026-11-29T06:00:00Z",
+          "tag_name": "v0.1.0"
+        }
+      ],
+      "etag": "\"loom-releases-1\""
+    },
+    "GET /repos/Sifr-Dev/Stele": {
+      "body": {
+        "archived": false,
+        "created_at": "2026-11-20T09:00:00Z",
+        "default_branch": "main",
+        "description": "Docs-as-code static site builder with link, anchor, and contract checks",
+        "disabled": false,
+        "fork": false,
+        "forks_count": 8,
+        "full_name": "Sifr-Dev/Stele",
+        "homepage": "https://sifr.is-a.dev/stele",
+        "html_url": "https://github.com/Sifr-Dev/Stele",
+        "id": 900001,
+        "language": "TypeScript",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit"
+        },
+        "name": "Stele",
+        "node_id": "R_900001",
+        "open_issues_count": 3,
+        "owner": {
+          "html_url": "https://github.com/Sifr-Dev",
+          "id": 1000,
+          "login": "Sifr-Dev",
+          "type": "Organization"
+        },
+        "private": false,
+        "pushed_at": "2026-11-27T18:42:00Z",
+        "size": 512,
+        "stargazers_count": 41,
+        "subscribers_count": 4,
+        "topics": [
+          "documentation",
+          "static-site",
+          "bun"
+        ],
+        "updated_at": "2026-11-27T18:42:00Z",
+        "url": "https://api.github.com/repos/Sifr-Dev/Stele",
+        "visibility": "public",
+        "watchers": 41,
+        "watchers_count": 41
+      },
+      "etag": "\"stele-repo-1\""
+    },
+    "GET /repos/Sifr-Dev/Stele/actions/runs?branch=main&per_page=5": {
+      "body": {
+        "total_count": 1,
+        "workflow_runs": [
+          {
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "1111111111111111111111111111111111111111",
+            "html_url": "https://github.com/Sifr-Dev/Stele/actions/runs/6001",
+            "id": 6001,
+            "name": "CI",
+            "status": "completed",
+            "updated_at": "2026-11-27T18:45:00Z"
+          }
+        ]
+      },
+      "etag": "\"stele-ci-runs-1\""
+    },
+    "GET /repos/Sifr-Dev/Stele/actions/workflows?per_page=10": {
+      "body": {
+        "total_count": 1,
+        "workflows": [
+          {
+            "id": 5001,
+            "name": "CI",
+            "path": ".github/workflows/ci.yml",
+            "state": "active"
+          }
+        ]
+      },
+      "etag": "\"stele-workflows-1\""
+    },
+    "GET /repos/Sifr-Dev/Stele/branches?per_page=10": {
+      "body": [
+        {
+          "commit": {
+            "sha": "1111111111111111111111111111111111111111"
+          },
+          "name": "main",
+          "protected": true
+        },
+        {
+          "commit": {
+            "sha": "2222222222222222222222222222222222222222"
+          },
+          "name": "next",
+          "protected": false
+        }
+      ],
+      "etag": "\"stele-branches-1\""
+    },
+    "GET /repos/Sifr-Dev/Stele/comments?per_page=20": {
+      "body": [
+        {
+          "body": "Nice commit",
+          "commit_id": "1111111111111111111111111111111111111111",
+          "created_at": "2026-11-27T10:00:00Z",
+          "html_url": "https://github.com/Sifr-Dev/Stele/commit/1#commitcomment-70001",
+          "id": 70001,
+          "user": {
+            "login": "reviewer"
+          }
+        },
+        {
+          "body": "Follow-up",
+          "commit_id": "1111111111111111111111111111111111111111",
+          "created_at": "2026-11-27T12:00:00Z",
+          "html_url": "https://github.com/Sifr-Dev/Stele/commit/1#commitcomment-70002",
+          "id": 70002,
+          "user": {
+            "login": "maintainer"
+          }
+        }
+      ],
+      "etag": "\"stele-commit-comments-1\""
+    },
+    "GET /repos/Sifr-Dev/Stele/commits?per_page=1&sha=main": {
+      "body": [
+        {
+          "commit": {
+            "author": {
+              "date": "2026-11-27T18:41:00Z",
+              "name": "Mohamed Salahi"
+            },
+            "message": "docs: describe Stele as a Bun program rather than a binary"
+          },
+          "html_url": "https://github.com/Sifr-Dev/Stele/commit/423548f2a1c4c9d0e5b6a7f8091a2b3c4d5e6f70",
+          "sha": "423548f2a1c4c9d0e5b6a7f8091a2b3c4d5e6f70"
+        }
+      ],
+      "etag": "\"stele-head-1\""
+    },
+    "GET /repos/Sifr-Dev/Stele/issues/comments?per_page=20": {
+      "body": [
+        {
+          "body": "Tracking this",
+          "created_at": "2026-11-26T09:00:00Z",
+          "html_url": "https://github.com/Sifr-Dev/Stele/issues/1#issuecomment-80001",
+          "id": 80001,
+          "issue_url": "https://api.github.com/repos/Sifr-Dev/Stele/issues/1",
+          "user": {
+            "login": "user1"
+          }
+        }
+      ],
+      "etag": "\"stele-issue-comments-1\""
+    },
+    "GET /repos/Sifr-Dev/Stele/languages": {
+      "body": {
+        "JavaScript": 9216,
+        "TypeScript": 184320
+      },
+      "etag": "\"stele-languages-1\""
+    },
+    "GET /repos/Sifr-Dev/Stele/readme": {
+      "body": {
+        "content": "IyBTdGVsZQoKR2VuZXJpYyBSRUFETUUgZm9yIFNpZnItRGV2L1N0ZWxlLgo=",
+        "download_url": "https://raw.githubusercontent.com/Sifr-Dev/Stele/main/README.md",
+        "encoding": "base64",
+        "html_url": "https://github.com/Sifr-Dev/Stele/blob/main/README.md",
+        "name": "README.md",
+        "path": "README.md",
+        "sha": "stelereadme0000000000000000000000000000000000000000",
+        "size": 120
+      },
+      "etag": "\"stele-readme-1\""
+    },
+    "GET /repos/Sifr-Dev/Stele/releases?per_page=3": {
+      "body": [
+        {
+          "draft": false,
+          "html_url": "https://github.com/Sifr-Dev/Stele/releases/tag/v0.2.0",
+          "id": 31002,
+          "name": "Stele 0.2.0",
+          "prerelease": false,
+          "published_at": "2026-11-26T10:00:00Z",
+          "tag_name": "v0.2.0"
+        },
+        {
+          "draft": false,
+          "html_url": "https://github.com/Sifr-Dev/Stele/releases/tag/v0.1.0",
+          "id": 31001,
+          "name": "Stele 0.1.0",
+          "prerelease": false,
+          "published_at": "2026-11-21T16:30:00Z",
+          "tag_name": "v0.1.0"
+        },
+        {
+          "draft": false,
+          "html_url": "https://github.com/Sifr-Dev/Stele/releases/tag/v0.3.0-rc.1",
+          "id": 31003,
+          "name": "Stele 0.3.0 rc1",
+          "prerelease": true,
+          "published_at": "2026-11-27T09:00:00Z",
+          "tag_name": "v0.3.0-rc.1"
+        }
+      ],
+      "etag": "\"stele-releases-1\""
+    }
+  },
+  "schema": "loom/fixtures@1"
+}
