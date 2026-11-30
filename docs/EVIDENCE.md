@@ -94,6 +94,26 @@ repository is discovered and exported without changing the branch config. The
 second live poll was 12/12 `304`s, so an unchanged cycle costs no rate-limit
 budget and triggers nothing.
 
+## Baseline versus now
+
+| Property | Before (v0.1.0) | After (v0.2.0) |
+| --- | --- | --- |
+| Tests | 122 in 8 files | 189 in 17 files |
+| Repository fan-out | sequential | bounded (default 4), ordered |
+| Release pagination | one page, 100 cap | `Link: rel=next` with loop/max guard |
+| Retry delay | fixed exponential | full jitter; `Retry-After` seconds or HTTP date |
+| Rate budget | reactive only | proactive wait/report on advertised reset |
+| Cancellation | none | client/collect/pipeline signal, per-job serve timeout |
+| Deploy durability | trigger failure lost the deploy | outbox written before commit, retried with backoff |
+| Webhook concurrency | unbounded per delivery | serial queue, dedupe, 503 backpressure |
+| Poll reconciliation | none | optional `serve.pollIntervalSeconds` |
+| Site data | none | deterministic `loom/site@1` + `--check` |
+| Store recovery | corrupt cache/log could throw | quarantine + recover, lock, temp cleanup |
+| Partial failure | could look like deletion | retain previous copy or fail closed (exit 6) |
+| Schema handling | no migration path | `loom migrate`, `schema_unsupported` |
+| Diagnostics | exit codes only | `loom doctor`, hints, `/metrics`, JSON logs |
+| Unchanged poll cost | 8 requests/8 × 304 expected | measured 800/800 × 304 over 100 polls |
+
 ## What is not proven
 
 - No live GitHub run is claimed here; the default CI path is fixture-backed.
