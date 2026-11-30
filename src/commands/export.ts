@@ -69,7 +69,7 @@ export async function runExportCommand(ctx: CliContext, flags: Record<string, Fl
       throw new LoomError("usage", `unknown export source: ${source}`, { source, allowed: ["head", "remote"] });
     }
 
-    const record = buildSiteRecord(snapshot);
+    const record = buildSiteRecord(snapshot, { aliases: config.aliases });
     const digest = siteDigest(record);
     const bytes = `${canonicalize(record)}\n`;
 
