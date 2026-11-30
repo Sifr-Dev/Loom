@@ -38,7 +38,6 @@ export type ComputedSnapshot = {
   fixture: FixtureTransport | null;
   cache: ResponseCache;
   stats: SnapshotStats;
-  cacheRecovered: boolean;
 };
 
 const FIXTURE_FILE = "responses.json";
@@ -107,7 +106,6 @@ export async function computeSnapshot(options: SourceOptions): Promise<ComputedS
     fixture: fixture?.transport ?? null,
     cache,
     stats: snapshotStats(snapshot.payload),
-    cacheRecovered: false,
   };
 }
 
@@ -169,7 +167,6 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
   const lock = options.lock ? await store.acquireLock() : null;
   try {
     let cache: ResponseCache | null | undefined = options.cache;
-    let cacheRecovered = false;
     if (cache === undefined) {
       if (options.dryRun) {
         // A dry run must not touch the store at all, cache included.
@@ -177,7 +174,6 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
       } else {
         const opened = await FileCache.openWithRecovery(store.cachePath);
         cache = opened.cache;
-        cacheRecovered = opened.recovered;
         if (opened.quarantined) {
           options.logger?.("http cache quarantined", { path: opened.quarantined });
         }

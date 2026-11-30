@@ -1,6 +1,6 @@
 {
-  "name": "loom",
-  "version": "0.1.0",
+  "name": "@sifr-dev/loom",
+  "version": "0.2.0",
   "description": "Public repository synchronization engine: deterministic GitHub snapshots, change-only rebuilds, signed webhooks.",
   "type": "module",
   "license": "MIT",
@@ -18,8 +18,16 @@
     "bun"
   ],
   "bin": {
-    "loom": "./src/cli.ts"
+    "loom": "./dist/cli.js"
   },
+  "files": [
+    "dist/cli.js",
+    "src",
+    "README.md",
+    "README.ar.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
   "engines": {
     "bun": ">=1.1"
   },
@@ -28,7 +36,9 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "build": "bun build src/cli.ts --target bun --outdir dist --minify",
+    "bench": "bun scripts/benchmark.ts",
     "verify": "bun run typecheck && bun run test && bun run build && bun run demo:sync && bun run demo:determinism",
+    "prepack": "bun run typecheck && bun test && bun run build",
     "demo:sync": "bun src/cli.ts sync --fixture fixtures/github --store .loom-demo --json",
     "demo:determinism": "bun scripts/determinism.ts",
     "demo:serve": "bun src/cli.ts serve --fixture fixtures/github --store .loom-demo --port 8787 --secret-env LOOM_WEBHOOK_SECRET"

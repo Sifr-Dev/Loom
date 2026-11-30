@@ -1,6 +1,7 @@
 import { CancelledError, combineSignals, throwIfAborted } from "../concurrency.ts";
 import { LoomError } from "../errors.ts";
 import { redactUrl } from "../secrets.ts";
+import { USER_AGENT } from "../version.ts";
 import type { CacheEntry, ResponseCache } from "./cache.ts";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -58,7 +59,7 @@ export type GetAllResult<T> = {
 };
 
 const API_VERSION = "2022-11-28";
-const DEFAULT_USER_AGENT = "loom-sync/0.1 (+https://github.com/Sifr-Dev/Loom)";
+const DEFAULT_USER_AGENT = USER_AGENT;
 
 function integer(value: string | null): number | null {
   if (value === null) return null;

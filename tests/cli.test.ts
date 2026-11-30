@@ -44,7 +44,7 @@ describe("cli surface", () => {
   test("prints the version", async () => {
     const { run, text } = cli(await workspace());
     expect(await run(["--version"])).toBe(EXIT.ok);
-    expect(text()).toContain("loom 0.1.0");
+    expect(text()).toContain("loom 0.2.0");
   });
 
   test("per-command help lists its options", async () => {
