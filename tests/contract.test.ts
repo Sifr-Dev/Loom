@@ -264,7 +264,6 @@ describe("product contract: failure is not deletion", () => {
   test("without tolerance the sync fails before committing", async () => {
     const store = await freshStore();
     const base = await runSync({ config: config(["Sifr-Dev/Loom"]), store, fixtureDir: fixtureDir("github") });
-
     const routes = readFixtureNamed("github");
     routes.routes["GET /repos/Sifr-Dev/Stele"] = { status: 500, body: { message: "boom" } };
     const dir = mkdtempSync(join(tmpdir(), "loom-failing-"));
@@ -289,6 +288,31 @@ describe("product contract: failure is not deletion", () => {
     expect((caught as LoomError).code).toBe("github_error");
     expect((await store.head())?.id).toBe(base.snapshot.id);
     expect(await store.readOutbox()).toBeNull();
+  });
+
+  test("a new repository with no data fails closed instead of committing a hole", async () => {
+    const store = await freshStore();
+    const base = await runSync({ config: config(["Sifr-Dev/Loom"]), store, fixtureDir: fixtureDir("github") });
+
+    const sink = triggerSink();
+    const outcome = await runSync({
+      config: config(["Sifr-Dev/Loom", "Sifr-Dev/Missing"], {
+        triggers: [{ kind: "webhook", urlEnv: "SINK_URL", secretEnv: "SINK_SECRET" }],
+      }),
+      store,
+      fixtureDir: fixtureDir("github"),
+      tolerateErrors: true,
+      dispatch: true,
+      env: { SINK_URL: "https://sink.test/hook", SINK_SECRET: "sink-secret" },
+      dispatchFetch: sink.fetch,
+    });
+
+    expect(outcome.status).toBe("partial");
+    expect(outcome.errors[0]?.repo).toBe("sifr-dev/missing");
+    expect(outcome.errors[0]?.retained).toBeUndefined();
+    expect((await store.head())?.id).toBe(base.snapshot.id);
+    expect(sink.calls).toHaveLength(0);
+    expect(outcome.snapshot.id).toBe(base.snapshot.id);
   });
 });
 
