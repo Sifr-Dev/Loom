@@ -98,6 +98,34 @@ repository is discovered and exported without changing the branch config. The
 second live poll was 12/12 `304`s, so an unchanged cycle costs no rate-limit
 budget and triggers nothing.
 
+## Live read-only SDK proof (2026-11-30, public GitHub)
+
+Run with the local `gh` credential supplied through `GITHUB_TOKEN` (never
+printed or stored), no fixture, store in a temporary directory:
+
+```console
+$ bun /tmp/loom-live/proof.ts
+{"step":"discover","repos":40,"owners":["sifr-dev"],
+ "counts":{"selected":40,"not-public":0,"archived":0,"fork":1,
+           "excluded":2,"not-included":0,"invalid":0,"wrong-owner":0}}
+{"step":"sample","first":["Sifr-Dev/Aegis","Sifr-Dev/Aether","Sifr-Dev/Aion"],
+ "last":["Sifr-Dev/Vates","Sifr-Dev/Verdant","Sifr-Dev/Vestige"]}
+{"step":"export","schema":"loom/site@1","complete":true,"projects":2,
+ "detail":[
+   {"id":"sifr-dev/loom","branch":"main","head":"855a2f3cd201",
+    "readme":"README.md","branches":2,"workflows":3,"ci":"success"},
+   {"id":"sifr-dev/stele","branch":"main","head":"856bda988071",
+    "readme":"README.md","branches":1,"workflows":1,"ci":"success"}]}
+```
+
+This exercises the SDK directly (`Loom.open` → `discover`/`snapshot`/
+`siteRecord`) against live GitHub: discovery paginates the public owner
+listing and applies the fork/exclude policy, and the enriched record carries
+README state, branch heads, workflow definitions, and a successful CI
+conclusion with no hand-authored fields. `Sifr-Dev/Obverse` is still not
+public (`404`), so the recorded `github-discovery-obverse` fixture remains the
+deterministic proof of a repository appearing.
+
 ## Live public-owner discovery (2026-11-30, public GitHub)
 
 Same token, `repos: []`, `discovery.owners: ["Sifr-Dev"]`,
@@ -166,6 +194,22 @@ The typed module is byte-stable and `--check` exits `7` when it is stale, the
 same gate as the JSON record. `package.json` exposes `dist/index.js` plus
 `dist/types`; the release workflow emits `SHA256SUMS`, attests build provenance,
 and publishes with `--provenance` only when `NPM_TOKEN` is configured.
+
+## Publish status (2026-11-30)
+
+```console
+$ bun pm pack
+sifr-dev-loom-0.3.0.tgz   103 files, 201.4 KB packed, 0.73 MB unpacked
+sha256 5f0769703e6e783604c6c2961146e97c554ca6540c625108bf6b68c14e9e660b
+```
+
+The tarball contains `dist/index.js`, `dist/cli.js`, `dist/types` (declarations
+rewritten to `.js` specifiers), `docs/`, `schema/site@1.json`, and the source.
+It installs into a clean project and `import { Loom, VERSION }` works.
+
+`npm whoami` is `ENEEDAUTH` and no `NPM_TOKEN` repository secret is configured,
+so `npm publish` was **not** attempted. The release workflow is ready to publish
+with `--provenance` and an attested checksum once the token exists.
 
 ## Baseline versus now
 
