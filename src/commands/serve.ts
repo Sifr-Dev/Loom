@@ -81,6 +81,7 @@ export async function runServeCommand(ctx: CliContext, flags: Record<string, Fla
       token,
       dispatch: true,
       allowMissingTriggers: true,
+      lock: true,
       env: ctx.env,
       ...(logger ? { logger } : {}),
     } as const;
@@ -141,5 +142,3 @@ export async function runServeCommand(ctx: CliContext, flags: Record<string, Fla
     return reportFailure(ctx, error, isSet(flags, "json"));
   }
 }
-
-void flag;
