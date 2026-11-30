@@ -11,7 +11,7 @@ $ bun run typecheck
 tsc --noEmit                                  # clean, strict + noUncheckedIndexedAccess
 
 $ bun test
-214 pass, 0 fail, 1059 expect() calls across 22 files
+224 pass, 0 fail, 1109 expect() calls across 23 files
 
 $ bun run build
 Bundled 31 modules into dist/index.js (155.6 KB) and 44 into dist/cli.js (109.4 KB); 28 declaration files
@@ -199,6 +199,32 @@ same gate as the JSON record. `package.json` exposes `dist/index.js` plus
 `dist/types`; the release workflow emits `SHA256SUMS`, attests build provenance,
 and publishes with `--provenance` only when `NPM_TOKEN` is configured.
 
+## Account-rename and self-contained export (2026-11-30)
+
+Recorded fixtures prove the rename path without touching any real account:
+
+- `github-owner-old` -> `github-owner-new` produces **0 added, 0 removed,
+  4 renamed** events (two repos x repo+head ids), each with `previousId`; the
+  site record lists `ownerAliases: [{from:"oldowner",to:"newowner"}]`, projects
+  are `newowner/*`, and stale old-owner links are rewritten.
+- `github-owner-redirect` records `OldOwner -> NewOwner` from the `/users`
+  response; `github-owner-404` succeeds via `ownerAliases` without requesting
+  the dead login; an unknown 404 fails closed.
+- `github-me` resolves `discovery.owners: ["me"]` through `GET /user`.
+- `loom doctor` fails on an owner/repo alias cycle.
+
+Self-contained website module:
+
+```console
+$ bun src/cli.ts export --store .loom-demo2 --format ts --package none --out projects.ts
+loom export: wrote projects.ts … (sha256:b71457da…)
+$ grep -c "export type SiteRecord" projects.ts   # 1
+$ grep -c "@sifr-dev/loom" projects.ts            # 0
+```
+
+The generated file typechecks in a clean project with no `@sifr-dev/loom`
+installed (a test runs `tsc` in a temp directory).
+
 ## Publish status (2026-11-30)
 
 ```console
@@ -219,7 +245,7 @@ with `--provenance` and an attested checksum once the token exists.
 
 | Property | Before (v0.1.0) | After (v0.2.0) |
 | --- | --- | --- |
-| Tests | 122 in 8 files | 214 in 22 files |
+| Tests | 122 in 8 files | 224 in 23 files |
 | Repository source | explicit only | explicit + paginated public-owner discovery |
 | New public repo | manual config edit | automatic snapshot + generic site record |
 | Repository fan-out | sequential | bounded (default 4), ordered |

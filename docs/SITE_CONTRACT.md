@@ -29,6 +29,8 @@ type SiteRecord = {
   projects: SiteProject[];       // sorted by `id`
   /** Old repository id -> current id, resolved through alias chains. */
   aliases: { from: string; to: string }[];
+  /** Old owner login -> current login, applied before repository aliases. */
+  ownerAliases: { from: string; to: string }[];
   errors: SnapshotError[];       // metadata only; never rendered as projects
 };
 
@@ -117,21 +119,29 @@ type SnapshotError = {
    alias table, the project keeps its releases and head under the new `id`; the
    diff carries `previousId`, and `aliases` maps the old id to the new one so a
    consumer can keep its identity.
-4. **A fetch failure is not a deletion.** With error tolerance and a previous
+4. **An account rename canonicalises every repository.** `ownerAliases` maps an
+   old owner login to the current one before any request. Entities (repo, head,
+   releases, branches, comments, workflows, CI) move to the new owner id in one
+   `updated` event with `previousId`; the site record lists `ownerAliases`, and
+   `owner`, `fullName`, `htmlUrl`, and every emitted link use the canonical
+   login. Old owner strings never appear in project data. A redirect from the
+   old login is detected automatically; a hard `404` requires an explicit
+   `ownerAliases` entry (doctor reports cycles).
+5. **A fetch failure is not a deletion.** With error tolerance and a previous
    snapshot, Loom retains the last good project and sets `retained: true` on the
    error. The site record stays complete; no deploy is triggered by the error.
    Without a previous copy the sync is fail-closed: it does not commit or
    dispatch, keeps the previous head, and exits `6` (`partial`). A remote
    candidate record for that state has `complete: false`; do not deploy it.
-5. **Deploy only on change.** `loom sync` commits only when the diff is
+6. **Deploy only on change.** `loom sync` commits only when the diff is
    non-empty. `site.json` is unchanged for an unchanged poll, and the site-sync
    workflow dispatches the site only when `status == "created"`.
-6. **Exactly one trigger per committed change.** Each trigger adapter runs once
+7. **Exactly one trigger per committed change.** Each trigger adapter runs once
    per change. Trigger requests carry `X-Loom-Delivery: <snapshot>` (or
    `client_payload.delivery`), so the receiver can make a retry idempotent. A
    crash after commit is repaired by the durable outbox on the next run, not by
    a second deploy for the same snapshot.
-7. **Fail closed.** A trigger failure leaves the snapshot committed but the
+8. **Fail closed.** A trigger failure leaves the snapshot committed but the
    outbox pending. The next run retries with exponential backoff; a failed
    deploy is never reported as success.
 
@@ -168,6 +178,14 @@ applies this deterministic order:
 4. reject forks unless `includeForks`;
 5. reject any `exclude` glob match;
 6. if `include` is non-empty, require at least one match.
+
+`discovery.owners` may contain `me`: Loom resolves it through `GET /user` with
+the configured PAT, then lists that login. A configured old login is resolved
+through `ownerAliases` before any request; if `/users/{old}` instead redirects
+to the current login, Loom records the old->new owner alias automatically. A
+hard `404` with no alias is fail-closed and tells the operator to add one
+(`loom doctor` reports alias cycles). Required PAT scope: public repository
+read plus `GET /user` (any valid token); `me` cannot be resolved anonymously.
 
 Explicit `repos` entries are added after discovery and are not subject to the
 policy. Results are de-duplicated case-insensitively and sorted, so the same
@@ -209,7 +227,16 @@ For a TypeScript site, export the same data as a typed module instead of JSON:
 ```bash
 loom export --format ts --out src/generated/projects.ts
 loom export --format ts --out src/generated/projects.ts --check   # exit 7 when stale
+
+# Deployed sites should use the self-contained mode, which needs no SDK install:
+loom export --format ts --package none --out src/generated/projects.ts
 ```
+
+`--package none` emits `SiteProject`/`SiteRecord` (and their nested types) inside
+the generated file instead of importing `@sifr-dev/loom`, so the site can consume
+the artifact even when the SDK is not published or installed. The default mode
+still imports the package types for SDK consumers; both modes are deterministic
+and supported by `--check`.
 
 The module is deterministic and self-describing:
 
