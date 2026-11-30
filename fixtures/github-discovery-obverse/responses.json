@@ -1,0 +1,256 @@
+{
+  "schema": "loom/fixtures@1",
+  "baseUrl": "https://api.github.com",
+  "routes": {
+    "GET /users/Sifr-Dev": {
+      "etag": "\"owner-1\"",
+      "body": {
+        "login": "Sifr-Dev",
+        "type": "User",
+        "name": "SIFR-dev"
+      }
+    },
+    "GET /users/Sifr-Dev/repos?type=public&per_page=100": {
+      "etag": "\"owner-list-1-obverse\"",
+      "link": "<https://api.github.com/users/Sifr-Dev/repos?type=public&per_page=100&page=2>; rel=\"next\"",
+      "body": [
+        {
+          "full_name": "Sifr-Dev/Loom",
+          "private": false,
+          "visibility": "public",
+          "archived": false,
+          "fork": false,
+          "owner": {
+            "login": "Sifr-Dev",
+            "type": "User"
+          }
+        },
+        {
+          "full_name": "Sifr-Dev/Negative",
+          "private": false,
+          "visibility": "public",
+          "archived": false,
+          "fork": false,
+          "owner": {
+            "login": "Sifr-Dev",
+            "type": "User"
+          }
+        }
+      ]
+    },
+    "GET /users/Sifr-Dev/repos?type=public&per_page=100&page=2": {
+      "etag": "\"owner-list-2-obverse\"",
+      "body": [
+        {
+          "full_name": "Sifr-Dev/Obverse",
+          "private": false,
+          "visibility": "public",
+          "archived": false,
+          "fork": false,
+          "owner": {
+            "login": "Sifr-Dev",
+            "type": "User"
+          }
+        },
+        {
+          "full_name": "Sifr-Dev/Old-Archive",
+          "private": false,
+          "visibility": "public",
+          "archived": true,
+          "fork": false,
+          "owner": {
+            "login": "Sifr-Dev",
+            "type": "User"
+          }
+        },
+        {
+          "full_name": "Sifr-Dev/register",
+          "private": false,
+          "visibility": "public",
+          "archived": false,
+          "fork": true,
+          "owner": {
+            "login": "Sifr-Dev",
+            "type": "User"
+          }
+        },
+        {
+          "full_name": "Sifr-Dev/Secret",
+          "private": true,
+          "visibility": "private",
+          "archived": false,
+          "fork": false,
+          "owner": {
+            "login": "Sifr-Dev",
+            "type": "User"
+          }
+        },
+        {
+          "full_name": "Other/Repo",
+          "private": false,
+          "visibility": "public",
+          "archived": false,
+          "fork": false,
+          "owner": {
+            "login": "Other",
+            "type": "User"
+          }
+        }
+      ]
+    },
+    "GET /repos/Sifr-Dev/Loom": {
+      "etag": "\"loom-disc-repo-1\"",
+      "body": {
+        "archived": false,
+        "created_at": "2026-11-25T12:00:00Z",
+        "default_branch": "main",
+        "description": "Public repository synchronization engine with deterministic snapshots",
+        "disabled": false,
+        "fork": false,
+        "forks_count": 1,
+        "full_name": "Sifr-Dev/Loom",
+        "homepage": null,
+        "html_url": "https://github.com/Sifr-Dev/Loom",
+        "id": 900002,
+        "language": "TypeScript",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit"
+        },
+        "name": "Loom",
+        "node_id": "R_900002",
+        "open_issues_count": 3,
+        "owner": {
+          "html_url": "https://github.com/Sifr-Dev",
+          "id": 1000,
+          "login": "Sifr-Dev",
+          "type": "Organization"
+        },
+        "private": false,
+        "pushed_at": "2026-11-29T07:15:00Z",
+        "size": 512,
+        "stargazers_count": 7,
+        "subscribers_count": 1,
+        "topics": [
+          "github",
+          "snapshot",
+          "webhook",
+          "etag"
+        ],
+        "updated_at": "2026-11-29T07:15:00Z",
+        "url": "https://api.github.com/repos/Sifr-Dev/Loom",
+        "visibility": "public",
+        "watchers": 7,
+        "watchers_count": 7
+      }
+    },
+    "GET /repos/Sifr-Dev/Loom/languages": {
+      "etag": "\"loom-disc-lang-1\"",
+      "body": {
+        "JavaScript": 9216,
+        "TypeScript": 184320
+      }
+    },
+    "GET /repos/Sifr-Dev/Loom/releases?per_page=3": {
+      "etag": "\"loom-disc-rel-1\"",
+      "body": [
+        {
+          "draft": false,
+          "html_url": "https://github.com/Sifr-Dev/Loom/releases/tag/v0.1.0",
+          "id": 32001,
+          "name": "Loom 0.1.0",
+          "prerelease": false,
+          "published_at": "2026-11-29T06:00:00Z",
+          "tag_name": "v0.1.0"
+        }
+      ]
+    },
+    "GET /repos/Sifr-Dev/Loom/commits?per_page=1&sha=main": {
+      "etag": "\"loom-disc-head-1\"",
+      "body": [
+        {
+          "commit": {
+            "author": {
+              "date": "2026-11-29T07:14:00Z",
+              "name": "Mohamed Salahi"
+            },
+            "message": "feat: content-addressed snapshot store"
+          },
+          "html_url": "https://github.com/Sifr-Dev/Loom/commit/b7e1d2c3a4f5061728394a5b6c7d8e9f0a1b2c3d",
+          "sha": "b7e1d2c3a4f5061728394a5b6c7d8e9f0a1b2c3d"
+        }
+      ]
+    },
+    "GET /repos/Sifr-Dev/Obverse": {
+      "etag": "\"obverse-repo-1\"",
+      "body": {
+        "id": 900003,
+        "full_name": "Sifr-Dev/Obverse",
+        "name": "Obverse",
+        "private": false,
+        "visibility": "public",
+        "fork": false,
+        "archived": false,
+        "default_branch": "master",
+        "description": "A newly public repository with no hand-authored dossier",
+        "homepage": null,
+        "html_url": "https://github.com/Sifr-Dev/Obverse",
+        "created_at": "2026-11-30T00:00:00Z",
+        "updated_at": "2026-11-30T12:00:00Z",
+        "pushed_at": "2026-11-30T12:00:00Z",
+        "stargazers_count": 0,
+        "forks_count": 0,
+        "subscribers_count": 1,
+        "open_issues_count": 0,
+        "language": "Rust",
+        "topics": [
+          "systems",
+          "new"
+        ],
+        "license": {
+          "spdx_id": "MIT",
+          "key": "mit",
+          "name": "MIT License"
+        }
+      }
+    },
+    "GET /repos/Sifr-Dev/Obverse/languages": {
+      "etag": "\"obverse-lang-1\"",
+      "body": {
+        "Rust": 4096
+      }
+    },
+    "GET /repos/Sifr-Dev/Obverse/releases?per_page=3": {
+      "etag": "\"obverse-rel-1\"",
+      "body": [
+        {
+          "draft": false,
+          "html_url": "https://github.com/Sifr-Dev/Obverse/releases/tag/v0.1.0",
+          "id": 93005,
+          "name": "Obverse 0.1.0",
+          "prerelease": false,
+          "published_at": "2026-11-30T11:00:00Z",
+          "tag_name": "v0.1.0"
+        }
+      ]
+    },
+    "GET /repos/Sifr-Dev/Obverse/commits?per_page=1&sha=master": {
+      "etag": "\"obverse-head-1\"",
+      "body": [
+        {
+          "sha": "abcdef1234567890abcdef1234567890abcdef12",
+          "html_url": "https://github.com/Sifr-Dev/Obverse/commit/abcdef1234567890abcdef1234567890abcdef12",
+          "commit": {
+            "message": "feat: become public",
+            "author": {
+              "name": "Mohamed Salahi",
+              "date": "2026-11-30T11:59:00Z"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

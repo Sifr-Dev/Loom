@@ -58,6 +58,16 @@ export type SnapshotSource = {
   repos: string[];
   releases: number;
   includeLatestCommit: boolean;
+  /** Present when owner discovery contributed to `repos`. */
+  discovery?: {
+    owners: string[];
+    include: string[];
+    exclude: string[];
+    includeArchived: boolean;
+    includeForks: boolean;
+    /** Number of repositories selected by discovery (excluding explicit `repos`). */
+    selected: number;
+  };
 };
 
 export type SnapshotPayload = {

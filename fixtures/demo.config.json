@@ -1,0 +1,14 @@
+{
+  "schema": "loom/config@1",
+  "repos": [
+    "Sifr-Dev/Stele",
+    "Sifr-Dev/Loom"
+  ],
+  "branches": [
+    "main"
+  ],
+  "releases": 3,
+  "includeLatestCommit": true,
+  "aliases": {},
+  "store": ".loom-demo"
+}
