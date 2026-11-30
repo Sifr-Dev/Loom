@@ -1,10 +1,19 @@
-import { readdir } from "node:fs/promises";
+import { open, readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import { canonicalize } from "./canonical.ts";
 import { digestHex, digestOf, sha256Hex } from "./digest.ts";
+import type { DiffResult } from "./diff.ts";
 import { LoomError } from "./errors.ts";
-import { ensureDir, exists, readJsonIfExists, readTextIfExists, writeFileAtomic } from "./fs.ts";
+import {
+  ensureDir,
+  exists,
+  quarantineFile,
+  readJsonIfExists,
+  readTextIfExists,
+  removeStaleTempFiles,
+  writeFileAtomic,
+} from "./fs.ts";
 import { findSecrets } from "./secrets.ts";
 import { snapshotId } from "./snapshot.ts";
 import {
@@ -17,6 +26,7 @@ import {
 } from "./types.ts";
 
 export const MANIFEST_SCHEMA = "loom/manifest@1";
+export const OUTBOX_SCHEMA = "loom/outbox@1";
 export const STORE_VERSION = 1;
 
 export type Manifest = {
@@ -49,6 +59,33 @@ export type CommitMeta = {
   source: SnapshotSource;
 };
 
+/**
+ * Durable dispatch outbox. A snapshot is committed before any trigger runs, so
+ * a crash between the two must not lose the deploy. The outbox holds the diff
+ * that still needs dispatching; it is cleared only after every trigger
+ * acknowledges, and a replay carries the snapshot id as an idempotency key.
+ */
+export type Outbox = {
+  schema: typeof OUTBOX_SCHEMA;
+  snapshot: string;
+  previous: string | null;
+  createdAt: string;
+  attempts: number;
+  nextAttemptAt: string;
+  diff: DiffResult;
+};
+
+export type RecoveryReport = {
+  tempFilesRemoved: number;
+  quarantined: string[];
+  warnings: string[];
+};
+
+export type StoreLock = {
+  path: string;
+  release: () => Promise<void>;
+};
+
 export type PutResult = {
   digest: string;
   path: string;
@@ -65,6 +102,8 @@ export type PutResult = {
  */
 export class SnapshotStore {
   readonly root: string;
+  /** Non-fatal recovery notes produced while reading this store. */
+  readonly warnings: string[] = [];
 
   private constructor(root: string) {
     this.root = root;
@@ -90,6 +129,18 @@ export class SnapshotStore {
 
   get webhookStatePath(): string {
     return join(this.root, "webhook-state.json");
+  }
+
+  get outboxPath(): string {
+    return join(this.root, "outbox.json");
+  }
+
+  get lockPath(): string {
+    return join(this.root, "loom.lock");
+  }
+
+  get sitePath(): string {
+    return join(this.root, "site.json");
   }
 
   objectPath(digest: string): string {
@@ -157,6 +208,134 @@ export class SnapshotStore {
     const manifest = await this.readManifest();
     if (manifest === null) return null;
     return this.getSnapshot(manifest.snapshot);
+  }
+
+  async readOutbox(): Promise<Outbox | null> {
+    const raw = await readJsonIfExists<unknown>(this.outboxPath);
+    if (raw === null) return null;
+    const outbox = raw as Outbox;
+    const valid =
+      outbox !== null &&
+      typeof outbox === "object" &&
+      outbox.schema === OUTBOX_SCHEMA &&
+      typeof outbox.snapshot === "string" &&
+      typeof outbox.nextAttemptAt === "string" &&
+      typeof outbox.attempts === "number" &&
+      outbox.diff !== null &&
+      typeof outbox.diff === "object" &&
+      Array.isArray(outbox.diff.events);
+    if (!valid) {
+      const quarantined = await quarantineFile(this.outboxPath, "corrupt-outbox");
+      this.warnings.push(`outbox was invalid; quarantined at ${quarantined ?? this.outboxPath}`);
+      return null;
+    }
+    return outbox;
+  }
+
+  async writeOutbox(outbox: Outbox): Promise<void> {
+    await writeFileAtomic(this.outboxPath, `${JSON.stringify(outbox, null, 2)}\n`);
+  }
+
+  async clearOutbox(): Promise<void> {
+    await unlink(this.outboxPath).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+  }
+
+  /**
+   * Single-writer lock. Multiple Loom processes against one store would race
+   * the manifest and the outbox; a stale lock from a killed process is taken
+   * over after `staleMs` so a crash does not require manual cleanup.
+   */
+  async acquireLock(options: { staleMs?: number; now?: () => number } = {}): Promise<StoreLock> {
+    const staleMs = options.staleMs ?? 10 * 60 * 1000;
+    const now = options.now ?? Date.now;
+    await ensureDir(this.root);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const handle = await open(this.lockPath, "wx", 0o644);
+        try {
+          await handle.writeFile(
+            JSON.stringify({ pid: process.pid, acquiredAt: new Date(now()).toISOString() }),
+          );
+        } finally {
+          await handle.close();
+        }
+        let released = false;
+        return {
+          path: this.lockPath,
+          release: async () => {
+            if (released) return;
+            released = true;
+            await unlink(this.lockPath).catch((error: NodeJS.ErrnoException) => {
+              if (error.code !== "ENOENT") throw error;
+            });
+          },
+        };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        const existing = await readJsonIfExists<{ pid?: number; acquiredAt?: string }>(this.lockPath);
+        const acquiredAt = existing?.acquiredAt ? Date.parse(existing.acquiredAt) : Number.NaN;
+        const stale = !Number.isFinite(acquiredAt) || now() - acquiredAt > staleMs;
+        if (!stale || attempt > 0) {
+          throw new LoomError("lock_busy", "store is locked by another Loom process", {
+            lock: this.lockPath,
+            pid: existing?.pid ?? null,
+            acquiredAt: existing?.acquiredAt ?? null,
+          });
+        }
+        this.warnings.push(`removed stale lock ${this.lockPath}`);
+        await unlink(this.lockPath).catch(() => undefined);
+      }
+    }
+    throw new LoomError("lock_busy", "store is locked by another Loom process", { lock: this.lockPath });
+  }
+
+  /**
+   * Crash debris cleanup: temp files from interrupted atomic writes and
+   * unreadable cache/outbox files. Never deletes a content-addressed object.
+   */
+  async recover(): Promise<RecoveryReport> {
+    const report: RecoveryReport = { tempFilesRemoved: 0, quarantined: [], warnings: [] };
+    report.tempFilesRemoved += await removeStaleTempFiles(this.root, 0);
+    report.tempFilesRemoved += await removeStaleTempFiles(join(this.root, "cache"), 0);
+    let prefixes: string[] = [];
+    try {
+      prefixes = await readdir(this.objectsDir);
+    } catch {
+      prefixes = [];
+    }
+    for (const prefix of prefixes) {
+      if (/^[0-9a-f]{2}$/.test(prefix)) {
+        report.tempFilesRemoved += await removeStaleTempFiles(join(this.objectsDir, prefix), 0);
+      }
+    }
+
+    const { FileCache } = await import("./github/cache.ts");
+    const cache = await FileCache.openWithRecovery(this.cachePath);
+    if (cache.quarantined) {
+      report.quarantined.push(cache.quarantined);
+      report.warnings.push("http cache was corrupt and has been quarantined");
+    }
+
+    const { DeliveryLog } = await import("./webhook/delivery.ts");
+    const delivery = await DeliveryLog.openWithRecovery(this.webhookStatePath);
+    if (delivery.quarantined) {
+      report.quarantined.push(delivery.quarantined);
+      report.warnings.push("webhook state was corrupt and has been quarantined");
+    }
+
+    const outbox = await readJsonIfExists<unknown>(this.outboxPath);
+    if (outbox !== null) {
+      const parsed = outbox as Outbox;
+      if (parsed.schema !== OUTBOX_SCHEMA) {
+        const quarantined = await quarantineFile(this.outboxPath, "corrupt-outbox");
+        if (quarantined) report.quarantined.push(quarantined);
+        report.warnings.push("dispatch outbox was invalid and has been quarantined");
+      }
+    }
+    this.warnings.push(...report.warnings);
+    return report;
   }
 
   /**

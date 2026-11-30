@@ -1,5 +1,5 @@
-import { open, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { open, mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 let tempCounter = 0;
 
@@ -81,4 +81,46 @@ export async function writeJsonAtomic(path: string, value: unknown): Promise<voi
 export async function writeText(path: string, value: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, value, "utf8");
+}
+
+/**
+ * Move a damaged file aside instead of deleting it. Recovery must be
+ * inspectable: a corrupt cache should cost an ETag, never an operator's data.
+ */
+export async function quarantineFile(path: string, reason = "corrupt"): Promise<string | null> {
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const target = `${path}.${reason}-${stamp}`;
+  try {
+    await rename(path, target);
+    return target;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+/** Remove leftover sibling temp files older than `maxAgeMs` (crash debris). */
+export async function removeStaleTempFiles(dir: string, maxAgeMs = 60 * 60 * 1000): Promise<number> {
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return 0;
+  }
+  let removed = 0;
+  const now = Date.now();
+  for (const name of names) {
+    if (!name.endsWith(".tmp")) continue;
+    const path = join(dir, name);
+    try {
+      const info = await stat(path);
+      if (now - info.mtimeMs > maxAgeMs) {
+        await unlink(path);
+        removed += 1;
+      }
+    } catch {
+      /* another process may have cleaned it up */
+    }
+  }
+  return removed;
 }
