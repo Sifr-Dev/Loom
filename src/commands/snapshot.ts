@@ -41,8 +41,13 @@ export async function runSnapshotCommand(ctx: CliContext, flags: Record<string, 
 
     if (isSet(flags, "write")) {
       const store = await storeFrom(ctx, flags, config);
-      const manifest = await store.commit(computed.snapshot, { source: computed.snapshot.payload.source });
-      out(ctx, `loom snapshot: committed ${manifest.snapshot} -> ${store.manifestPath}`);
+      const lock = await store.acquireLock();
+      try {
+        const manifest = await store.commit(computed.snapshot, { source: computed.snapshot.payload.source });
+        out(ctx, `loom snapshot: committed ${manifest.snapshot} -> ${store.manifestPath}`);
+      } finally {
+        await lock.release();
+      }
     }
 
     if (json) {
