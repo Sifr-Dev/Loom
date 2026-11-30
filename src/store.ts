@@ -524,9 +524,19 @@ export class SnapshotStore {
       manifest === null ? `store v${STORE_VERSION} (empty)` : `store v${STORE_VERSION}`,
     );
 
-    const outboxRaw = await readJsonIfExists<Outbox>(this.outboxPath);
-    if (outboxRaw === null) {
+    let outboxRaw: Outbox | null = null;
+    let outboxParseError: string | null = null;
+    try {
+      outboxRaw = await readJsonIfExists<Outbox>(this.outboxPath);
+    } catch (error) {
+      outboxParseError = (error as Error).message;
+    }
+    if (outboxParseError !== null) {
+      check("outbox-valid", false, `outbox is not JSON: ${outboxParseError}`);
+      check("outbox-target", false, "skipped");
+    } else if (outboxRaw === null) {
       check("outbox-valid", true, "absent");
+      check("outbox-target", true, "absent");
     } else {
       const outboxOk =
         outboxRaw.schema === OUTBOX_SCHEMA &&
@@ -546,9 +556,19 @@ export class SnapshotStore {
       }
     }
 
-    const siteRaw = await readJsonIfExists<{ schema?: unknown; snapshot?: unknown }>(this.sitePath);
-    if (siteRaw === null) {
+    let siteRaw: { schema?: unknown; snapshot?: unknown } | null = null;
+    let siteParseError: string | null = null;
+    try {
+      siteRaw = await readJsonIfExists<{ schema?: unknown; snapshot?: unknown }>(this.sitePath);
+    } catch (error) {
+      siteParseError = (error as Error).message;
+    }
+    if (siteParseError !== null) {
+      check("site-record", false, `site.json is not JSON: ${siteParseError}`);
+      check("site-record-snapshot", false, "skipped");
+    } else if (siteRaw === null) {
       check("site-record", true, "absent");
+      check("site-record-snapshot", true, "absent");
     } else {
       const siteOk = siteRaw.schema === "loom/site@1" && typeof siteRaw.snapshot === "string";
       check("site-record", siteOk, siteOk ? `schema=${String(siteRaw.schema)}` : "malformed site.json");

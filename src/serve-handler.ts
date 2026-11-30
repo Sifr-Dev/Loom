@@ -81,12 +81,13 @@ export function createHandler(deps: ServeHandlerDeps): ServeHandler {
       },
     });
 
-  const runSync = async (decision: WebhookDecision): Promise<SyncOutcome> => {
+  const runJob = async (decision: WebhookDecision, producer: () => Promise<SyncOutcome>): Promise<SyncOutcome> => {
     const started = Date.now();
+    const trigger = decision.delivery.startsWith("poll:") ? "poll" : "webhook";
     try {
-      const outcome = await deps.onSync(decision);
+      const outcome = await producer();
       metrics.increment("loom_sync_total", {
-        trigger: decision.delivery.startsWith("poll:") ? "poll" : "webhook",
+        trigger,
         status: outcome.status,
         changed: String(outcome.diff.changed),
       });
@@ -94,14 +95,13 @@ export function createHandler(deps: ServeHandlerDeps): ServeHandler {
       metrics.gauge("loom_snapshot_repositories", outcome.stats.repos, { snapshot: outcome.snapshot.id });
       return outcome;
     } catch (error) {
-      metrics.increment("loom_sync_total", {
-        trigger: decision.delivery.startsWith("poll:") ? "poll" : "webhook",
-        status: "failed",
-        changed: "unknown",
-      });
+      metrics.increment("loom_sync_total", { trigger, status: "failed", changed: "unknown" });
       throw error;
     }
   };
+
+  const runSync = (decision: WebhookDecision): Promise<SyncOutcome> =>
+    runJob(decision, () => deps.onSync(decision));
 
   const handler = (async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
@@ -312,7 +312,11 @@ export function createHandler(deps: ServeHandlerDeps): ServeHandler {
         payloadHash: "",
         reason: "reconciliation poll",
       };
-      const enqueued = queue.enqueue(decision.delivery, () => runSync(decision));
+      const enqueued = queue.enqueue(decision.delivery, () =>
+        deps.onPoll
+          ? runJob(decision, deps.onPoll)
+          : runSync(decision),
+      );
       if (enqueued.state === "full") {
         metrics.increment("loom_queue_rejected_total");
         log("poll skipped: queue full", { depth: queue.stats.depth });

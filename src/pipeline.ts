@@ -186,6 +186,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
 
     let status: SyncOutcome["status"] = "unchanged";
     let manifest: Manifest | null = await store.readManifest();
+    let committed = false;
     let triggers: SyncOutcome["triggers"] = { plans: [], results: [], deferred: false };
     let outbox: OutboxStatus = {
       pending: false,
@@ -210,15 +211,13 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
         };
       }
     } else if (diff.changed) {
-      manifest = await store.commit(computed.snapshot, {
-        source: computed.snapshot.payload.source,
-        ...(options.clock ? { createdAt: options.clock().toISOString() } : {}),
-      });
-      status = "created";
-
+      // The outbox is written before the manifest move. A crash on either side
+      // then leaves a reconcilable record: the next run either re-commits the
+      // same diff and dispatches it, or finds the manifest already current.
+      let pending: Outbox | null = null;
       if (options.dispatch) {
         const nowMs = options.now?.() ?? Date.now();
-        const pending: Outbox = {
+        pending = {
           schema: OUTBOX_SCHEMA,
           snapshot: computed.snapshot.id,
           previous: diff.from,
@@ -228,6 +227,15 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
           diff,
         };
         await store.writeOutbox(pending);
+      }
+      manifest = await store.commit(computed.snapshot, {
+        source: computed.snapshot.payload.source,
+        ...(options.clock ? { createdAt: options.clock().toISOString() } : {}),
+      });
+      status = "created";
+      committed = true;
+
+      if (pending) {
         const result = await dispatchPendingOutbox(store, pending, options);
         triggers = result.triggers;
         outbox = result.outbox;
@@ -267,13 +275,16 @@ export async function runSync(options: RunSyncOptions): Promise<SyncOutcome> {
 
     if (cache && "save" in cache) await cache.save();
 
+    const resultSnapshot =
+      committed || status === "would-change" ? computed.snapshot : (previous ?? computed.snapshot);
+
     return {
       status,
-      snapshot: computed.snapshot,
+      snapshot: resultSnapshot,
       previous,
       diff,
       manifest,
-      stats: computed.stats,
+      stats: snapshotStats(resultSnapshot.payload),
       errors: computed.payload.errors,
       triggers,
       outbox,
