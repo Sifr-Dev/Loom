@@ -159,15 +159,19 @@ appearance, and the live path will pick it up with no config change once public.
 ## Live scheduled workflow and dispatch (2026-11-30)
 
 `gh workflow run site-sync.yml -R Sifr-Dev/Loom` completed successfully as run
-`46435282515`. It used the configured `SITE_REPO=Sifr-Dev/Negative` variable and
-the `SITE_DISPATCH_TOKEN` secret (presence verified; value never printed).
+`46480857925` on `4f82925` (workflow_dispatch). It used the configured
+`SITE_REPO=Sifr-Dev/Negative` variable and the `SITE_DISPATCH_TOKEN` secret, and
+`LOOM_GITHUB_TOKEN` is now present for full-rate live reads (presence verified;
+values never printed).
 
-- published `site.json` on `loom-data` at commit `b522571` (48,347 bytes,
-  `schema=loom/site@1`, `complete=true`, 40 projects);
-- dispatched exactly one site run, `46435365206` in `Sifr-Dev/Negative`, which
-  completed successfully (event `repository_dispatch`, title `loom-sync`);
-- a second immediate `loom sync` against the same discovery config was
-  `unchanged` with 164/164 `304`s.
+- published `site.json` (131,501 bytes, 40 projects, `complete=true`) and the
+  typed `projects.ts` (169,406 bytes) on `loom-data` at commit `98fa840`;
+- every step succeeded, including `Export the site record and typed module`,
+  `Publish the record`, and `Dispatch exactly one site redeploy`;
+- dispatched exactly one site run, `46481012879` in `Sifr-Dev/Negative`
+  (`repository_dispatch`, title `loom-sync`), which completed successfully;
+- the earlier run `46435282515` published the JSON record only; this run proves
+  the typed-module path too.
 
 Important boundary: the site workflow that received the dispatch still uses its
 own hardcoded 38-repository config and did not consume the 40-project
