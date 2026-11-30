@@ -1,0 +1,124 @@
+{
+  "baseUrl": "https://api.github.com",
+  "routes": {
+    "GET /repos/OldOwner/Alpha": {
+      "body": {
+        "archived": false,
+        "created_at": "2026-01-01T00:00:00Z",
+        "default_branch": "main",
+        "description": "Alpha under OldOwner",
+        "disabled": false,
+        "fork": false,
+        "forks_count": 0,
+        "full_name": "OldOwner/Alpha",
+        "homepage": null,
+        "html_url": "https://github.com/OldOwner/Alpha",
+        "id": 763295,
+        "language": "TypeScript",
+        "license": {
+          "key": "mit",
+          "name": "MIT",
+          "spdx_id": "MIT"
+        },
+        "name": "Alpha",
+        "open_issues_count": 0,
+        "owner": {
+          "login": "OldOwner",
+          "type": "Organization"
+        },
+        "private": false,
+        "pushed_at": "2026-11-01T00:00:00Z",
+        "stargazers_count": 1,
+        "subscribers_count": 0,
+        "topics": [
+          "test"
+        ],
+        "updated_at": "2026-11-01T00:00:00Z",
+        "visibility": "public"
+      },
+      "etag": "\"old-Alpha-meta\""
+    },
+    "GET /repos/OldOwner/Alpha/commits?per_page=1&sha=main": {
+      "body": [
+        {
+          "commit": {
+            "author": {
+              "date": "2026-11-01T00:00:00Z",
+              "name": "Old"
+            },
+            "message": "old Alpha"
+          },
+          "html_url": "https://github.com/OldOwner/Alpha/commit/old",
+          "sha": "alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0alpha0"
+        }
+      ],
+      "etag": "\"old-Alpha-head\""
+    },
+    "GET /repos/OldOwner/Alpha/languages": {
+      "body": {
+        "TypeScript": 100
+      },
+      "etag": "\"old-Alpha-lang\""
+    },
+    "GET /repos/OldOwner/Beta": {
+      "body": {
+        "archived": false,
+        "created_at": "2026-01-01T00:00:00Z",
+        "default_branch": "main",
+        "description": "Beta under OldOwner",
+        "disabled": false,
+        "fork": false,
+        "forks_count": 0,
+        "full_name": "OldOwner/Beta",
+        "homepage": null,
+        "html_url": "https://github.com/OldOwner/Beta",
+        "id": 776871,
+        "language": "TypeScript",
+        "license": {
+          "key": "mit",
+          "name": "MIT",
+          "spdx_id": "MIT"
+        },
+        "name": "Beta",
+        "open_issues_count": 0,
+        "owner": {
+          "login": "OldOwner",
+          "type": "Organization"
+        },
+        "private": false,
+        "pushed_at": "2026-11-01T00:00:00Z",
+        "stargazers_count": 1,
+        "subscribers_count": 0,
+        "topics": [
+          "test"
+        ],
+        "updated_at": "2026-11-01T00:00:00Z",
+        "visibility": "public"
+      },
+      "etag": "\"old-Beta-meta\""
+    },
+    "GET /repos/OldOwner/Beta/commits?per_page=1&sha=main": {
+      "body": [
+        {
+          "commit": {
+            "author": {
+              "date": "2026-11-01T00:00:00Z",
+              "name": "Old"
+            },
+            "message": "old Beta"
+          },
+          "html_url": "https://github.com/OldOwner/Beta/commit/old",
+          "sha": "beta0beta0beta0beta0beta0beta0beta0beta0beta0beta0beta0beta0beta0beta0beta0beta0beta0beta0beta0beta0"
+        }
+      ],
+      "etag": "\"old-Beta-head\""
+    },
+    "GET /repos/OldOwner/Beta/languages": {
+      "body": {
+        "TypeScript": 100
+      },
+      "etag": "\"old-Beta-lang\""
+    }
+  },
+  "schema": "loom/fixtures@1"
+}

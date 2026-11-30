@@ -78,7 +78,7 @@ jobs:
       - name: Export the site record and typed module
         run: |
           bun src/cli.ts export --out site.json
-          bun src/cli.ts export --format ts --out projects.ts --package @sifr-dev/loom
+          bun src/cli.ts export --format ts --package none --out projects.ts
 
       - name: Publish the record to the loom-data branch
         run: |

@@ -16,8 +16,12 @@ export type CuratedValue = string | number | boolean | null | string[];
 export type CuratedEntry = Record<string, CuratedValue>;
 
 export type SiteModuleOptions = {
-  /** Import specifier for the SDK types. Defaults to the published package. */
-  packageName?: string;
+  /**
+   * Import specifier for the SDK types. Defaults to the published package.
+   * Pass `"none"` (or `null`) to emit the types locally so the module needs no
+   * `@sifr-dev/loom` install — the supported mode for a deployed site.
+   */
+  packageName?: string | null;
   /** Curated enrichment keyed by project id (case-insensitive). */
   curated?: Record<string, CuratedEntry>;
   /** Name of the generated module's banner source line. */
@@ -58,12 +62,129 @@ function projectUnion(projects: readonly SiteProject[]): string {
 }
 
 /**
+ * Local copies of the `loom/site@1` types, emitted when the module must not
+ * depend on an installed SDK. Kept in lockstep with `src/site.ts` and guarded
+ * by `tests/schema.test.ts` and the standalone typecheck test.
+ */
+function selfContainedTypes(): string[] {
+  return [
+    "export type SiteRelease = {",
+    "  tag: string;",
+    "  name: string | null;",
+    "  publishedAt: string | null;",
+    "  prerelease: boolean;",
+    "  url: string | null;",
+    "};",
+    "",
+    "export type SiteHead = {",
+    "  sha: string;",
+    "  shortSha: string;",
+    "  message: string;",
+    "  author: string | null;",
+    "  committedAt: string | null;",
+    "  url: string;",
+    "};",
+    "",
+    "export type SiteReadme = {",
+    "  path: string;",
+    "  sha: string;",
+    "  size: number;",
+    "  htmlUrl: string | null;",
+    "  downloadUrl: string | null;",
+    "  excerpt: string | null;",
+    "};",
+    "",
+    "export type SiteBranch = {",
+    "  name: string;",
+    "  sha: string;",
+    "  shortSha: string;",
+    "  protected: boolean;",
+    "  default: boolean;",
+    "};",
+    "",
+    "export type SiteComment = {",
+    "  id: number | string;",
+    "  body: string;",
+    "  author: string | null;",
+    "  createdAt: string | null;",
+    "  url: string | null;",
+    "};",
+    "",
+    "export type SiteWorkflow = {",
+    "  id: number | string;",
+    "  name: string;",
+    "  path: string;",
+    "  state: string;",
+    "};",
+    "",
+    "export type SiteCi = {",
+    "  workflow: string | null;",
+    "  runId: number | string;",
+    "  status: string | null;",
+    "  conclusion: string | null;",
+    "  branch: string | null;",
+    "  sha: string | null;",
+    "  shortSha: string | null;",
+    "  url: string | null;",
+    "  updatedAt: string | null;",
+    "};",
+    "",
+    "export type SiteProject = {",
+    "  id: string;",
+    "  slug: string;",
+    "  owner: string;",
+    "  name: string;",
+    "  fullName: string;",
+    "  description: string | null;",
+    "  homepage: string | null;",
+    "  topics: string[];",
+    "  language: string | null;",
+    "  languages: { name: string; bytes: number }[];",
+    "  license: string | null;",
+    "  stars: number;",
+    "  forks: number;",
+    "  watchers: number;",
+    "  openIssues: number;",
+    "  archived: boolean;",
+    "  fork: boolean;",
+    "  defaultBranch: string;",
+    "  htmlUrl: string;",
+    "  createdAt: string | null;",
+    "  updatedAt: string | null;",
+    "  pushedAt: string | null;",
+    "  release: SiteRelease | null;",
+    "  releases: SiteRelease[];",
+    "  head: SiteHead | null;",
+    "  readme?: SiteReadme | null;",
+    "  branches?: SiteBranch[];",
+    "  commitComments?: SiteComment[];",
+    "  issueComments?: SiteComment[];",
+    "  workflows?: SiteWorkflow[];",
+    "  ci?: SiteCi | null;",
+    "};",
+    "",
+    "export type SiteRecord = {",
+    '  schema: "loom/site@1";',
+    "  snapshot: string;",
+    "  complete: boolean;",
+    "  projects: SiteProject[];",
+    "  aliases: { from: string; to: string }[];",
+    "  ownerAliases: { from: string; to: string }[];",
+    "  errors: { repo: string; code: string; message: string; retained?: true }[];",
+    "};",
+  ];
+}
+
+/**
  * Render the typed module. `PROJECTS` carries generic discovered data only;
  * `CURATED` is optional, keyed by id, and never required for a project to
  * render. `enrich()` is the only merge the site needs.
  */
 export function renderSiteModule(record: SiteRecord, options: SiteModuleOptions = {}): string {
-  const packageName = options.packageName ?? "@sifr-dev/loom";
+  const requested = options.packageName;
+  const selfContained =
+    requested === null || requested === "" || requested === "none" || requested === "self-contained";
+  const packageName = selfContained ? null : (requested ?? "@sifr-dev/loom");
   const curated = options.curated ?? {};
   const normalizedCurated: Record<string, CuratedEntry> = {};
   for (const [id, entry] of Object.entries(curated)) normalizedCurated[id.toLowerCase()] = entry;
@@ -76,10 +197,18 @@ export function renderSiteModule(record: SiteRecord, options: SiteModuleOptions 
   lines.push("/**");
   lines.push(" * AUTO-GENERATED by Loom — do not edit by hand.");
   lines.push(` * Source snapshot: ${record.schema} ${record.snapshot}`);
-  lines.push(" * Regenerate: loom export --format ts --out <this file>");
+  lines.push(
+    selfContained
+      ? " * Regenerate: loom export --format ts --package none --out <this file>"
+      : " * Regenerate: loom export --format ts --out <this file>",
+  );
   lines.push(` * Generated by: ${options.generatedBy ?? "loom export"}`);
   lines.push(" */");
-  lines.push(`import type { SiteProject } from ${JSON.stringify(packageName)};`);
+  if (packageName !== null) {
+    lines.push(`import type { SiteProject } from ${JSON.stringify(packageName)};`);
+  } else {
+    lines.push(...selfContainedTypes());
+  }
   lines.push("");
   lines.push(`export const SNAPSHOT = ${JSON.stringify(record.snapshot)};`);
   lines.push(`export const COMPLETE = ${record.complete ? "true" : "false"};`);
@@ -111,6 +240,7 @@ export function renderSiteModule(record: SiteRecord, options: SiteModuleOptions 
   lines.push("}");
   lines.push("");
   lines.push("export const ALIASES = " + pretty(record.aliases) + ";");
+  lines.push("export const OWNER_ALIASES = " + pretty(record.ownerAliases) + ";");
   lines.push("export const ERRORS = " + pretty(record.errors) + ";");
   lines.push("");
   lines.push("export default PROJECTS;");
