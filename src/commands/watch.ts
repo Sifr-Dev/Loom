@@ -78,6 +78,12 @@ export async function runWatchCommand(ctx: CliContext, flags: Record<string, Fla
         ctx,
         `loom watch: cycle ${cycle} ${outcome.status} ${outcome.snapshot.id} (${outcome.notModified} not-modified, ${outcome.diff.summary.total} events, ${outcome.errors.length} errors)`,
       );
+      if (outcome.outbox.pending) {
+        out(
+          ctx,
+          `loom watch: deploy pending for ${outcome.outbox.snapshot} (attempt ${outcome.outbox.attempts}, next ${outcome.outbox.nextAttemptAt})`,
+        );
+      }
       const failed = outcome.triggers.results.some(
         (result) => !result.ok && !result.dryRun && !result.skipped,
       );
