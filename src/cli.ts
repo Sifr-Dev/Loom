@@ -8,6 +8,9 @@ import { SERVE_FLAGS, runServeCommand } from "./commands/serve.ts";
 import { DIFF_FLAGS, runDiffCommand } from "./commands/diff.ts";
 import { VERIFY_FLAGS, runVerifyCommand } from "./commands/verify.ts";
 import { SNAPSHOT_FLAGS, runSnapshotCommand } from "./commands/snapshot.ts";
+import { EXPORT_FLAGS, runExportCommand } from "./commands/export.ts";
+import { DOCTOR_FLAGS, runDoctorCommand } from "./commands/doctor.ts";
+import { MIGRATE_FLAGS, runMigrateCommand } from "./commands/migrate.ts";
 
 export const VERSION = "0.1.0";
 
@@ -38,6 +41,11 @@ export const COMMANDS: Record<string, Command> = {
     spec: DIFF_FLAGS,
     run: runDiffCommand,
   },
+  export: {
+    summary: "Emit the deterministic site-consumer record from a snapshot",
+    spec: EXPORT_FLAGS,
+    run: runExportCommand,
+  },
   verify: {
     summary: "Re-hash every blob, re-check the manifest, scan for secrets",
     spec: VERIFY_FLAGS,
@@ -47,6 +55,16 @@ export const COMMANDS: Record<string, Command> = {
     summary: "Read the source and print or write a snapshot without committing",
     spec: SNAPSHOT_FLAGS,
     run: runSnapshotCommand,
+  },
+  doctor: {
+    summary: "Check config, store, cache, secrets, and trigger readiness offline",
+    spec: DOCTOR_FLAGS,
+    run: runDoctorCommand,
+  },
+  migrate: {
+    summary: "Upgrade an on-disk store to the current schema",
+    spec: MIGRATE_FLAGS,
+    run: runMigrateCommand,
   },
 };
 
@@ -69,13 +87,15 @@ function usage(): string {
     "  --version, -v    Print the version",
     "",
     "Exit codes:",
-    "  0 ok   1 failure   2 usage   3 verify failed   4 non-public repo   5 unauthorized   7 unchanged",
+    "  0 ok   1 failure   2 usage   3 verify failed   4 non-public repo   5 unauthorized   6 partial   7 unchanged   8 busy",
     "",
     "Examples:",
     "  loom sync                          # uses loom.config.json",
     "  loom sync --fixture fixtures/github --store .loom-demo",
     "  loom diff --from HEAD --to remote",
+    "  loom export --out site.json        # deterministic site-consumer record",
     "  loom verify --store .loom",
+    "  loom doctor --fix                  # offline diagnosis, quarantines bad cache",
   );
   return lines.join("\n");
 }
