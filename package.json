@@ -39,6 +39,7 @@
     "dist/types",
     "src",
     "docs",
+    "schema",
     "README.md",
     "README.ar.md",
     "LICENSE",
