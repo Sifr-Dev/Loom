@@ -111,6 +111,27 @@ describe("serve handler", () => {
     expect(body.snapshot).toBeNull();
   });
 
+  test("readyz is 200 when healthy, 503 when the store is unreadable, 503 while draining", async () => {
+    const { handler, base, store } = await harness();
+    const healthy = await handler(new Request(`${base}/readyz`));
+    expect(healthy.status).toBe(200);
+    expect(((await healthy.json()) as { ok: boolean }).ok).toBe(true);
+
+    const original = store.readManifest.bind(store);
+    store.readManifest = async () => {
+      throw new Error("store unreadable");
+    };
+    const unreadable = await handler(new Request(`${base}/readyz`));
+    expect(unreadable.status).toBe(503);
+    expect(((await unreadable.json()) as { ok: boolean }).ok).toBe(false);
+    store.readManifest = original;
+
+    handler.close();
+    const draining = await handler(new Request(`${base}/readyz`));
+    expect(draining.status).toBe(503);
+    expect(((await draining.json()) as { closing: boolean }).closing).toBe(true);
+  });
+
   test("unknown paths are 404 and GET on the webhook path is 405", async () => {
     const { handler, base } = await harness();
     expect((await handler(new Request(`${base}/nope`))).status).toBe(404);
