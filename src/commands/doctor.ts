@@ -54,10 +54,16 @@ export async function runDoctorCommand(ctx: CliContext, flags: Record<string, Fl
       throw error;
     }
 
+    const configured = config.repos.length + config.discovery.owners.length;
     add(
       "repositories",
-      config.repos.length > 0 ? "ok" : "fail",
-      config.repos.length > 0 ? `${config.repos.length} configured: ${config.repos.join(", ")}` : "none configured",
+      configured > 0 ? "ok" : "fail",
+      configured > 0
+        ? `${config.repos.length} explicit, ${config.discovery.owners.length} discovery owner(s): ${[
+            ...config.repos,
+            ...config.discovery.owners.map((owner) => `${owner}/*`),
+          ].join(", ")}`
+        : "none configured; add repos or discovery.owners",
     );
     add(
       "branches",
