@@ -112,7 +112,9 @@ export async function runSyncCommand(ctx: CliContext, flags: Record<string, Flag
       }
     }
 
-    const triggerFailure = outcome.triggers.results.some((result) => !result.ok && !result.dryRun);
+    const triggerFailure = outcome.triggers.results.some(
+      (result) => !result.ok && !result.dryRun && !result.skipped,
+    );
     if (triggerFailure) return EXIT.failure;
     if (outcome.status === "partial") return EXIT.partial;
     return EXIT.ok;

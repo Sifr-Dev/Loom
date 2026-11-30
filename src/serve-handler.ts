@@ -107,16 +107,22 @@ export function createHandler(deps: ServeHandlerDeps): ServeHandler {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/healthz") {
-      const manifest = await deps.store.readManifest();
-      metrics.increment("loom_http_requests_total", { route: "/healthz", status: 200 });
-      return json(200, {
-        ok: true,
-        service: "loom",
-        closing,
-        snapshot: manifest?.snapshot ?? null,
-        createdAt: manifest?.createdAt ?? null,
-        queue: queue.stats,
-      });
+      try {
+        const manifest = await deps.store.readManifest();
+        metrics.increment("loom_http_requests_total", { route: "/healthz", status: 200 });
+        return json(200, {
+          ok: true,
+          service: "loom",
+          closing,
+          snapshot: manifest?.snapshot ?? null,
+          createdAt: manifest?.createdAt ?? null,
+          queue: queue.stats,
+        });
+      } catch (error) {
+        const failure = describeError(error);
+        metrics.increment("loom_http_requests_total", { route: "/healthz", status: 503 });
+        return json(503, { ok: false, service: "loom", error: failure.code, message: failure.message });
+      }
     }
 
     if (request.method === "GET" && url.pathname === "/readyz") {
@@ -136,9 +142,15 @@ export function createHandler(deps: ServeHandlerDeps): ServeHandler {
     }
 
     if (request.method === "GET" && url.pathname === "/state") {
-      const manifest = await deps.store.readManifest();
-      metrics.increment("loom_http_requests_total", { route: "/state", status: 200 });
-      return json(200, { ok: true, manifest });
+      try {
+        const manifest = await deps.store.readManifest();
+        metrics.increment("loom_http_requests_total", { route: "/state", status: 200 });
+        return json(200, { ok: true, manifest });
+      } catch (error) {
+        const failure = describeError(error);
+        metrics.increment("loom_http_requests_total", { route: "/state", status: 503 });
+        return json(503, { ok: false, error: failure.code, message: failure.message });
+      }
     }
 
     if (request.method === "GET" && url.pathname === "/metrics") {
