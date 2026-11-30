@@ -11,7 +11,7 @@ import {
   tokenFrom,
   type CliContext,
 } from "./context.ts";
-import { runSync } from "../pipeline.ts";
+import { Loom } from "../sdk.ts";
 import { EXIT } from "../errors.ts";
 import type { FlagValue } from "../args.ts";
 
@@ -39,19 +39,25 @@ export async function runSyncCommand(ctx: CliContext, flags: Record<string, Flag
     const fixture = fixtureFrom(ctx, flags);
     const logger = loggerFor(ctx, flags);
 
-    const outcome = await runSync({
-      config,
-      store,
-      fixtureDir: fixture,
+    const loom = Loom.attach(config, store, {
       token: tokenFrom(ctx, flags),
-      dryRun,
-      dispatch: isSet(flags, "dispatch"),
-      tolerateErrors: isSet(flags, "tolerate-errors"),
-      concurrency: number(flags, "concurrency") ?? undefined,
-      lock: !dryRun,
       env: ctx.env,
+      fixtureDir: fixture,
       ...(logger ? { logger } : {}),
     });
+    let outcome: Awaited<ReturnType<Loom["sync"]>>;
+    try {
+      outcome = await loom.sync({
+        dryRun,
+        dispatch: isSet(flags, "dispatch"),
+        tolerateErrors: isSet(flags, "tolerate-errors"),
+        lock: !dryRun,
+        env: ctx.env,
+        concurrency: number(flags, "concurrency") ?? undefined,
+      });
+    } finally {
+      await loom.close();
+    }
 
     if (json) {
       out(
