@@ -9,6 +9,9 @@ All notable changes are recorded here. The version is the `package.json` and
 
 - `loom export`: deterministic `loom/site@1` site-consumer record, with
   `--check` for deploy gating. Documented in `docs/SITE_CONTRACT.md`.
+- `discovery.owners`: paginated public-owner discovery with deterministic
+  archived/fork/include/exclude policy and fail-closed listing errors. A newly
+  public repository requires no Loom config or site source edit.
 - `loom doctor` (offline diagnosis, `--fix` for cache/outbox/temp recovery) and
   `loom migrate` (manifest `@0` → `@1`).
 - Durable dispatch outbox with capped exponential retry and a per-snapshot

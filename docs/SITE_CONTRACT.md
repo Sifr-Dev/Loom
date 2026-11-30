@@ -91,27 +91,6 @@ type SnapshotError = {
    record is produced. Visibility is always `"public"`. Owner discovery filters
    private/internal listings before fetching; the guard runs again on each
    repository response.
-
-## Required data versus curated enrichment
-
-Loom owns the **required generic record** for every selected repository. These
-fields are always emitted, with `null`/empty as the explicit absence value:
-
-- identity: `id`, `slug`, `owner`, `name`, `fullName`, `htmlUrl`;
-- presentation-safe public metadata: `description`, `homepage`, `topics`,
-  `language`, `languages`, `license`, `topics`;
-- state: `stars`, `forks`, `watchers`, `openIssues`, `archived`, `fork`,
-  `defaultBranch`, timestamps;
-- activity: `release`, `releases`, `head`.
-
-The site owns **curated enrichment**: tagline, category, maturity, flagship
-status, morphology, narrative, capabilities, benchmarks, related projects, and
-any hand-written claims. Loom never emits these fields and never requires them.
-The site must overlay enrichment by `project.id` (or stable `slug`) and fall back
-to a generic card when a newly discovered project has no dossier yet.
-
-This is what makes a new public repository a data event only: no Loom config, no
-site source edit, and no fabricated dossier fields.
 2. **Adding a repository is data, not a code change.** If its owner is in
    `discovery.owners`, the next sync emits a new snapshot, a `repo:` addition
    event, and a project entry with no Loom config or site source edit. Explicit
@@ -137,6 +116,27 @@ site source edit, and no fabricated dossier fields.
 7. **Fail closed.** A trigger failure leaves the snapshot committed but the
    outbox pending. The next run retries with exponential backoff; a failed
    deploy is never reported as success.
+
+## Required data versus curated enrichment
+
+Loom owns the **required generic record** for every selected repository. These
+fields are always emitted, with `null`/empty as the explicit absence value:
+
+- identity: `id`, `slug`, `owner`, `name`, `fullName`, `htmlUrl`;
+- presentation-safe public metadata: `description`, `homepage`, `topics`,
+  `language`, `languages`, `license`;
+- state: `stars`, `forks`, `watchers`, `openIssues`, `archived`, `fork`,
+  `defaultBranch`, timestamps;
+- activity: `release`, `releases`, `head`.
+
+The site owns **curated enrichment**: tagline, category, maturity, flagship
+status, morphology, narrative, capabilities, benchmarks, related projects, and
+any hand-written claims. Loom never emits these fields and never requires them.
+The site must overlay enrichment by `project.id` (or stable `slug`) and fall back
+to a generic card when a newly discovered project has no dossier yet.
+
+This is what makes a new public repository a data event only: no Loom config, no
+site source edit, and no fabricated dossier fields.
 
 ## Discovery policy
 

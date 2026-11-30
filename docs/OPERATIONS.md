@@ -34,6 +34,15 @@ queue, so a burst cannot interleave commits.
 Secrets are named in config, never stored in it. Tokens and credential-shaped
 text are redacted from errors, trigger plans, JSON logs, and the store.
 
+## Privacy boundary
+
+Loom is a public-surface tool. Discovery uses the public owner/repository
+endpoints, filters any `private: true` or non-`public` visibility entry before it
+is fetched, and re-asserts public visibility in the collection guard. A token
+only raises the rate limit; it is never treated as permission to snapshot private
+or internal repositories. The site record therefore contains public repository
+metadata only, plus any curated prose the site itself owns.
+
 ## Observability
 
 `GET /metrics` on `loom serve` exposes Prometheus text:

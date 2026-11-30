@@ -45,9 +45,9 @@ The name is the loom: many public threads are drawn in, and one cloth comes out.
 - **Emits the site record.** `loom export` derives a deterministic
   `loom/site@1` record from a snapshot, so the site has no GitHub client and no
   hand-authored project dossier. See [docs/SITE_CONTRACT.md](docs/SITE_CONTRACT.md).
-- **Never loses a deploy.** The snapshot is committed first, then a durable
-  outbox records the pending diff; triggers run and the outbox clears only after
-  acknowledgement. A crash or failed trigger retries on the next poll.
+- **Never loses a deploy.** A changed snapshot writes a durable outbox, then
+  commits, then runs triggers; the outbox clears only after acknowledgement. A
+  crash or failed trigger retries on the next poll.
 - **Serialises webhooks.** `loom serve` verifies HMAC signatures, dedupes
   delivery ids, and runs syncs through one bounded queue with explicit `503`
   backpressure instead of unbounded concurrency.
@@ -320,7 +320,7 @@ $ curl -s localhost:8787/healthz
 
 ```bash
 bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
-bun test               # 196 tests, 18 files
+bun test               # 197 tests, 18 files
 bun run build          # bundles src/cli.ts to dist/cli.js
 bun run demo:determinism
 bun run bench          # measured conditional-request / deploy evidence
@@ -364,6 +364,11 @@ $ bun run bench
 
 100 unchanged polls: 800/800 conditional `304`s, 0 commits, 0 extra deploy
 triggers, ~1.4 ms per warm poll (0.6–1.4 ms across runs) in the fixture harness.
+
+Live discovery measured on 2026-11-30: 40 public repositories selected,
+164 cold requests, then 164/164 `304`s with no commit on the immediate second
+poll; `Aperture` and `Flux` appeared without a config edit, and `Flux`'s
+`master` branch was read correctly.
 
 ## Limitations
 
