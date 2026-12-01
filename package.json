@@ -4,7 +4,7 @@
   "description": "TypeScript framework for synchronising public GitHub repositories into deterministic snapshots and typed website data.",
   "type": "module",
   "license": "MIT",
-  "author": "Mohamed Salahi <264395179+mohamedsalahi@users.noreply.github.com>",
+  "author": "Mohamed Salahy <264395179+mohamedsalahi@users.noreply.github.com>",
   "repository": {
     "type": "git",
     "url": "https://github.com/Sifr-Dev/Loom.git"
