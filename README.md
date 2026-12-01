@@ -373,7 +373,7 @@ in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Limitations
 
-Honest boundaries of the current implementation:
+Boundaries of the current implementation:
 
 - **Polling, not streaming.** GitHub has no push channel for repository
   metadata; `watch` uses conditional requests, but a run still costs a request
