@@ -55,7 +55,7 @@
           "commit": {
             "author": {
               "date": "2026-11-29T07:14:00Z",
-              "name": "Mohamed Salahi"
+              "name": "Mohamed Salahy"
             },
             "message": "feat: content-addressed snapshot store"
           },
@@ -141,7 +141,7 @@
           "commit": {
             "message": "feat: faster build",
             "author": {
-              "name": "Mohamed Salahi",
+              "name": "Mohamed Salahy",
               "date": "2026-11-30T00:59:00Z"
             }
           }
