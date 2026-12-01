@@ -36,7 +36,7 @@ loom export --format ts --package none --out projects.ts --check
 ```
 
 `--package none` embeds `SiteProject`/`SiteRecord` in the generated file, so the
-deployed site needs no `@sifr-dev/loom` install (npm publication may be blocked).
+deployed site needs no `@sifr-dev/loom` install at build time.
 The default mode imports the package types for SDK consumers; both are
 deterministic.
 
