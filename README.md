@@ -4,10 +4,11 @@
 
 **English** | [العربية](README.ar.md)
 
-TypeScript framework for synchronising public GitHub repositories into
-deterministic, content-addressed snapshots. Loom emits a stable site-consumer
-record (JSON or a typed module) and triggers a rebuild only when that state
-actually changed. Use it as an SDK or through the CLI.
+Loom needs Bun 1.1 or newer. It is a TypeScript framework for synchronising
+public GitHub repositories into deterministic, content-addressed snapshots. It
+emits a stable site-consumer record (JSON or a typed module) and triggers a
+rebuild only when that state actually changed. Use it as an SDK or through the
+CLI.
 
 [![CI](https://github.com/Sifr-Dev/Loom/actions/workflows/ci.yml/badge.svg)](https://github.com/Sifr-Dev/Loom/actions/workflows/ci.yml)
 [![Bun](https://img.shields.io/badge/Bun-1.4-black)](https://bun.sh)
@@ -56,6 +57,22 @@ The name is the loom: many public threads are drawn in, and one cloth comes out.
   or a generic signed webhook, with a dry-run mode that shows the exact plan and
   never opens a socket.
 
+## Install
+
+Loom runs on Bun 1.1 or newer. Install from source:
+
+```sh
+git clone https://github.com/Sifr-Dev/Loom.git
+cd Loom
+bun install
+```
+
+Run the CLI from the checkout with `bun src/cli.ts <command>`. `bun run build`
+writes the bundles to `dist/`, and `bun run verify` runs the type check, the
+tests, the build and an offline fixture sync. The package is named
+`@sifr-dev/loom` for a future publish; installing it as a dependency is not
+needed to run from source.
+
 ## Quick start
 
 Offline, from the recorded fixture — no token, no network:
@@ -69,7 +86,7 @@ bun src/cli.ts verify --store .loom-demo
 bun src/cli.ts doctor --store .loom-demo
 ```
 
-Observed:
+On my machine:
 
 ```console
 $ bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
@@ -89,21 +106,12 @@ loom sync: unchanged sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d3
 $ bun src/cli.ts verify --store .loom-demo
 loom verify: ok (1 objects, 20 checks)
   ok   manifest-present — found
-  ok   manifest-schema — schema=loom/manifest@1
-  ok   manifest-snapshot-id — sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d35507fbd61e62
-  ok   snapshot-present — found
-  ok   snapshot-bytes — bytes hash to their name
-  ok   snapshot-json — parses
-  ok   snapshot-canonical — byte-identical to canonical form
-  ok   snapshot-schema — schema=loom/snapshot@1
-  ok   snapshot-id — sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d35507fbd61e62
-  ok   manifest-stats — expected {"repos":2,"releases":4,"languages":2,"errors":0}
-  ok   snapshot-order — repositories sorted by id
-  ok   no-secrets — no credential patterns
-  ok   objects-addressed — 1 objects verified
-  ok   objects-secret-free — clean
+  …
   ok   store-version — store v1
 ```
+
+The full check list and the rest of the verification evidence are in
+[docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 Against GitHub:
 
@@ -201,49 +209,18 @@ case-insensitive and chains are followed with cycle protection. `branches` is an
 allow-list for webhook pushes; the head is always read from the repository's
 GitHub default branch, so a `master` repository is not missed.
 
-`discovery.owners` makes new **public** repositories appear with no config or
-site edit. The owner listing is paginated; private/internal entries,
-archived repositories, and forks are excluded by default; `include`/`exclude`
-globs (`Sifr-Dev/*`, `Sifr-Dev/Ob?erse`) narrow the set deterministically.
-Explicit `repos` remain supported and bypass discovery policy. A discovery
-failure aborts the sync, so a partial list can never look like deletions.
+`discovery.owners` makes new public repositories appear with no config or site
+edit, under a deterministic include/exclude policy. `ownerAliases` keeps an
+account rename canonical: the old login is rewritten to the current one before
+every request. Public reads work anonymously at 60 requests per hour; a token in
+`GITHUB_TOKEN` raises the limit but never widens what Loom will store.
+`collect` is opt-in and bounded, so a high-activity repository cannot grow the
+snapshot without limit.
 
-`ownerAliases` keeps an **account rename** canonical: old login -> current login
-is applied before every request, so repository ids, diffs, and site data use the
-new login and an old owner never appears in project data. Use
-`discovery.owners: ["me"]` to track the authenticated account via `GET /user`;
-a redirect from the old login is detected automatically, while a hard `404`
-needs an explicit alias (doctor reports alias cycles). See
-[docs/MIGRATION-ACCOUNT-RENAME.md](docs/MIGRATION-ACCOUNT-RENAME.md) for the
-one-time human/CLI checklist; Loom cannot rename the account or rewrite
-arbitrary source.
-
-Privacy boundary: discovery reads the public owner/repository endpoints, filters
-any `private: true` or non-`public` visibility entry before it is even fetched,
-and the public guard runs again on every repository response. A token only
-raises the rate limit; it never widens what Loom will store. The site record is
-therefore a public-surface record, not an account dump.
-
-Required data versus curated enrichment: Loom emits every required generic
-project field (identity, description, topics, languages, counts, branch, URLs,
-timestamps, newest release, head). Site-only enrichment (tagline, category,
-maturity, flagship, narrative, capabilities, benchmarks) is never invented or
-required by Loom; the site overlays it by `project.id` and must render a generic
-card when no enrichment exists. See
-[docs/SITE_CONTRACT.md](docs/SITE_CONTRACT.md#required-data-versus-curated-enrichment).
-
-`collect` is opt-in and bounded: README state (with a truncated excerpt), branch
-heads (default plus `extraBranches`), commit comments, issue/PR comments,
-workflow definitions, and the latest CI run. Each list has its own limit, so a
-high-activity repository cannot make the snapshot or the website module grow
-without bound. With every flag false the snapshot keeps the minimal shape.
-
-Authentication: public reads work anonymously at 60 requests/hour. **Live sync
-should use a PAT** (or GitHub App token) in `GITHUB_TOKEN` (override with
-`--token-env`); Loom only ever reads it by name and never writes it to config,
-snapshots, or logs. Fine-grained read access to public repositories is enough;
-private/internal repositories are rejected by policy. See
-[docs/SDK.md](docs/SDK.md#authentication-and-pat-scopes).
+Every key, the alias and discovery rules, the privacy boundary, the collect
+limits, and the authentication scopes are documented in
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md). The site contract is in
+[docs/SITE_CONTRACT.md](docs/SITE_CONTRACT.md).
 
 ## Store layout
 
@@ -377,11 +354,11 @@ bun run typecheck      # tsc --noEmit, strict + noUncheckedIndexedAccess
 bun test               # 224 tests, 23 files
 bun run build          # bundles src/cli.ts to dist/cli.js
 bun run demo:determinism
-bun run bench          # measured conditional-request / deploy evidence
+bun run bench          # conditional-request and deploy measurements
 bun run verify         # all of the above plus a fixture sync
 ```
 
-Observed determinism proof:
+Determinism on my machine:
 
 ```console
 $ bun run demo:determinism
@@ -391,38 +368,8 @@ loom determinism: ok — sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e86
   verify: A 20 checks ok, B 20 checks ok
 ```
 
-The test suite covers, among others: canonical JSON and digest stability, ETag
-`304` replay, pagination and page-loop refusal, `5xx` retry with jitter, `429`
-`Retry-After` as seconds and HTTP date, proactive rate-limit budget, an exhausted
-primary limit, transport retries, cancellation, the public-repo guard,
-paginated public-owner discovery with private/archived/fork/include/exclude
-policy, new-repository appearance/disappearance, generic site records without a
-dossier, content-addressed dedupe, atomic writes, tamper and missing-object
-detection, secret refusal, deterministic repeat syncs, diff add/update/remove,
-rename aliasing (including releases and chains), signature valid/invalid/sha1/
-malformed, signed timestamps and replay, delivery dedupe across restarts,
-trigger dry-run without network, trigger signing and redaction, queue
-ordering/dedupe/backpressure, outbox crash recovery, cache/webhook/outbox
-quarantine, lock contention, migration, doctor, export determinism, 25-seed
-order fuzz, a 50-cycle soak, and CLI exit codes.
-
-Measured evidence (full run in [docs/EVIDENCE.md](docs/EVIDENCE.md)):
-
-```console
-$ bun run bench
-{"schema":"loom/bench@1","cycles":100,
- "cold":{"ms":39.65,"status":"created","requests":8,"notModified":0},
- "warm":{"totalMs":138.42,"perPollMs":1.38,"requests":800,"notModified":800,
-          "commits":0,"triggerCalls":1,"conditionalHitRate":1}}
-```
-
-100 unchanged polls: 800/800 conditional `304`s, 0 commits, 0 extra deploy
-triggers, ~1.4 ms per warm poll (0.6–1.4 ms across runs) in the fixture harness.
-
-Live discovery measured on 2026-11-30: 40 public repositories selected,
-164 cold requests, then 164/164 `304`s with no commit on the immediate second
-poll; `Aperture` and `Flux` appeared without a config edit, and `Flux`'s
-`master` branch was read correctly.
+The test coverage list, the benchmark output, and the live discovery run are
+in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Limitations
 
@@ -465,4 +412,4 @@ Operational detail, recovery steps, and metrics are in
 
 ## License
 
-MIT © Mohamed Salahi
+MIT © Mohamed Salahy
