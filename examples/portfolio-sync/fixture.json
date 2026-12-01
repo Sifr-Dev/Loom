@@ -1,0 +1,187 @@
+{
+  "baseUrl": "https://api.github.com",
+  "routes": {
+    "GET /repos/Ada/notes": {
+      "body": {
+        "archived": false,
+        "created_at": "2026-01-04T08:30:00Z",
+        "default_branch": "main",
+        "description": "Plain-text notes with local search",
+        "fork": false,
+        "forks_count": 0,
+        "full_name": "Ada/notes",
+        "homepage": null,
+        "html_url": "https://github.com/Ada/notes",
+        "id": 3130366,
+        "language": "TypeScript",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit"
+        },
+        "name": "notes",
+        "open_issues_count": 0,
+        "owner": {
+          "html_url": "https://github.com/Ada",
+          "id": 4242,
+          "login": "Ada",
+          "type": "User"
+        },
+        "private": false,
+        "pushed_at": "2026-04-17T16:02:00Z",
+        "stargazers_count": 3,
+        "subscribers_count": 1,
+        "topics": [
+          "notes",
+          "sqlite"
+        ],
+        "updated_at": "2026-04-17T16:02:00Z",
+        "visibility": "public",
+        "watchers": 3,
+        "watchers_count": 3
+      },
+      "etag": "\"notes-repo-1\""
+    },
+    "GET /repos/Ada/notes/commits?per_page=1&sha=main": {
+      "body": [
+        {
+          "commit": {
+            "author": {
+              "date": "2026-04-17T16:00:00Z",
+              "name": "Ada Lovelace"
+            },
+            "message": "notes: add incremental search index"
+          },
+          "html_url": "https://github.com/Ada/notes/commit/1c4e7a9b2d5f8c0e3a6b9d2f5c8e1a4b7d0f3c6e",
+          "sha": "1c4e7a9b2d5f8c0e3a6b9d2f5c8e1a4b7d0f3c6e"
+        }
+      ],
+      "etag": "\"notes-head-1\""
+    },
+    "GET /repos/Ada/notes/languages": {
+      "body": {
+        "SQL": 3100,
+        "TypeScript": 24000
+      },
+      "etag": "\"notes-languages-1\""
+    },
+    "GET /repos/Ada/notes/releases?per_page=2": {
+      "body": [
+        {
+          "draft": false,
+          "html_url": "https://github.com/Ada/notes/releases/tag/v0.2.0",
+          "id": 50201,
+          "name": "Search",
+          "prerelease": false,
+          "published_at": "2026-04-17T16:05:00Z",
+          "tag_name": "v0.2.0"
+        }
+      ],
+      "etag": "\"notes-releases-1\""
+    },
+    "GET /repos/Ada/portfolio": {
+      "body": {
+        "archived": false,
+        "created_at": "2025-02-11T09:00:00Z",
+        "default_branch": "main",
+        "description": "Personal portfolio and case studies",
+        "fork": false,
+        "forks_count": 2,
+        "full_name": "Ada/portfolio",
+        "homepage": "https://ada.dev",
+        "html_url": "https://github.com/Ada/portfolio",
+        "id": 4555869,
+        "language": "TypeScript",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit"
+        },
+        "name": "portfolio",
+        "open_issues_count": 1,
+        "owner": {
+          "html_url": "https://github.com/Ada",
+          "id": 4242,
+          "login": "Ada",
+          "type": "User"
+        },
+        "private": false,
+        "pushed_at": "2026-05-21T10:14:00Z",
+        "stargazers_count": 12,
+        "subscribers_count": 1,
+        "topics": [
+          "portfolio",
+          "typescript",
+          "case-studies"
+        ],
+        "updated_at": "2026-05-21T10:14:00Z",
+        "visibility": "public",
+        "watchers": 12,
+        "watchers_count": 12
+      },
+      "etag": "\"portfolio-repo-1\""
+    },
+    "GET /repos/Ada/portfolio/commits?per_page=1&sha=main": {
+      "body": [
+        {
+          "commit": {
+            "author": {
+              "date": "2026-05-21T10:12:00Z",
+              "name": "Ada Lovelace"
+            },
+            "message": "feat: publish the case study pages"
+          },
+          "html_url": "https://github.com/Ada/portfolio/commit/9f2c1b7a5d3e4c8b1a2f6d0e9c7b5a3d1f0e2c4b",
+          "sha": "9f2c1b7a5d3e4c8b1a2f6d0e9c7b5a3d1f0e2c4b"
+        }
+      ],
+      "etag": "\"portfolio-head-1\""
+    },
+    "GET /repos/Ada/portfolio/languages": {
+      "body": {
+        "CSS": 4100,
+        "TypeScript": 82000
+      },
+      "etag": "\"portfolio-languages-1\""
+    },
+    "GET /repos/Ada/portfolio/readme": {
+      "body": {
+        "content": "IyBBZGEncyBwb3J0Zm9saW8KCkNhc2Ugc3R1ZGllcyBmb3IgdGhlIHByb2plY3RzIEkgYnVpbGQgYW5kIG1haW50YWluLiBFdmVyeSBjYXJkIG9uIHRoZSBzaXRlIGlzCnJlbmRlcmVkIGZyb20gYSBgbG9vbS9zaXRlQDFgIHJlY29yZCwgc28gdGhlIHBhZ2UgbmV2ZXIgY2FsbHMgdGhlIEdpdEh1YiBBUEkuCg==",
+        "download_url": "https://raw.githubusercontent.com/Ada/portfolio/main/README.md",
+        "encoding": "base64",
+        "html_url": "https://github.com/Ada/portfolio/blob/main/README.md",
+        "name": "README.md",
+        "path": "README.md",
+        "sha": "3f1c9a2b4d5e6f708192a3b4c5d6e7f8091a2b3c",
+        "size": 175
+      },
+      "etag": "\"portfolio-readme-1\""
+    },
+    "GET /repos/Ada/portfolio/releases?per_page=2": {
+      "body": [
+        {
+          "draft": false,
+          "html_url": "https://github.com/Ada/portfolio/releases/tag/v1.1.0",
+          "id": 50101,
+          "name": "Portfolio 1.1",
+          "prerelease": false,
+          "published_at": "2026-05-20T18:00:00Z",
+          "tag_name": "v1.1.0"
+        },
+        {
+          "draft": false,
+          "html_url": "https://github.com/Ada/portfolio/releases/tag/v1.0.0",
+          "id": 50100,
+          "name": "Portfolio 1.0",
+          "prerelease": false,
+          "published_at": "2026-03-02T12:00:00Z",
+          "tag_name": "v1.0.0"
+        }
+      ],
+      "etag": "\"portfolio-releases-1\""
+    }
+  },
+  "schema": "loom/fixtures@1"
+}
