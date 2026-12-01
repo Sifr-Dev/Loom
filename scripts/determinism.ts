@@ -32,7 +32,7 @@ async function objectTexts(store: SnapshotStore): Promise<Map<string, string>> {
 }
 
 function fail(message: string): never {
-  console.error(`loom determinism: FAIL — ${message}`);
+  console.error(`loom determinism: failed: ${message}`);
   process.exit(1);
 }
 
@@ -65,7 +65,7 @@ if (!verifyB.ok) fail(`store B failed verification: ${verifyB.problems.join("; "
 
 const entries = await readdir(join(ROOT, "a", "objects"));
 console.log(
-  `loom determinism: ok — ${firstA.snapshot.id} (${firstA.stats.repos} repos, ${firstA.stats.releases} releases)`,
+  `loom determinism: ok ${firstA.snapshot.id} (${firstA.stats.repos} repos, ${firstA.stats.releases} releases)`,
 );
 console.log(`  store A: created, then unchanged (${secondA.notModified} conditional 304s)`);
 console.log(`  store B: created independently, ${objectsA.size} identical objects in ${entries.length} prefix dir(s)`);
