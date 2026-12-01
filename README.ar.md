@@ -56,7 +56,7 @@ bun src/cli.ts doctor --store .loom-demo
 
 ```console
 $ bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
-loom sync: created sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d35507fbd61e62 (2 repos, 4 releases, 0 not-modified)
+loom sync: created sha256:8aa70586ead8f545f40b88c1c50edfcda4684ba37cc2080da672a1fad0fd74ad (2 repos, 4 releases, 0 not-modified)
   added   head:sifr-dev/loom
   added   head:sifr-dev/stele
   added   release:sifr-dev/loom@v0.1.0
@@ -67,7 +67,7 @@ loom sync: created sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d355
   added   repo:sifr-dev/stele
 
 $ bun src/cli.ts sync --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo
-loom sync: unchanged sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d35507fbd61e62 (2 repos, 4 releases, 8 not-modified)
+loom sync: unchanged sha256:8aa70586ead8f545f40b88c1c50edfcda4684ba37cc2080da672a1fad0fd74ad (2 repos, 4 releases, 8 not-modified)
 
 $ bun src/cli.ts verify --store .loom-demo
 loom verify: ok (1 objects, 20 checks)
@@ -354,7 +354,7 @@ bun run verify         # all of the above plus a fixture sync
 
 ```console
 $ bun run demo:determinism
-loom determinism: ok — sha256:27ad6635ae60ecfd2b1ad4167a17109f971d8870090c0e8656d35507fbd61e62 (2 repos, 4 releases)
+loom determinism: ok — sha256:8aa70586ead8f545f40b88c1c50edfcda4684ba37cc2080da672a1fad0fd74ad (2 repos, 4 releases)
   store A: created, then unchanged (8 conditional 304s)
   store B: created independently, 1 identical objects in 1 prefix dir(s)
   verify: A 20 checks ok, B 20 checks ok
