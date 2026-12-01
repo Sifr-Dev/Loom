@@ -220,6 +220,16 @@ if (!record.complete) throw new Error("refusing to deploy an incomplete record")
 const projects = record.projects.filter((project) => !project.archived);
 ```
 
+When the site builds the record itself, `@sifr-dev/loom/browser` runs the same
+read in a page, a worker, or an edge function, without a filesystem or a Node
+builtin:
+
+```ts
+import { collectSite } from "@sifr-dev/loom/browser";
+
+const record = await collectSite({ repos: ["Sifr-Dev/Loom"], releases: 3 });
+```
+
 ## Typed website module
 
 For a TypeScript site, export the same data as a typed module instead of JSON:
