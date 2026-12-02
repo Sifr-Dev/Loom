@@ -38,6 +38,10 @@ npm install @sifr-dev/loom
 | --- | --- |
 | `@sifr-dev/loom` | Bun 1.1 or newer, Node 20 or newer |
 | `@sifr-dev/loom/browser` | any runtime with `fetch`: page, worker, edge function, Bun, Node |
+| the `loom` command | Bun 1.1 or newer |
+
+`npm install` installs the library. The command is a Bun program: run it with
+`bunx loom`, or install it globally with `bun add -g @sifr-dev/loom`.
 | `loom` command | Bun 1.1 or newer |
 
 A checkout also builds the same artifact as a tarball:
