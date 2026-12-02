@@ -1,5 +1,5 @@
 /**
- * `@sifr-dev/loom/browser` — the environment-free half of the SDK.
+ * `@sifr-dev/loom/browser` - the environment-free half of the SDK.
  *
  * Everything reachable from this module works with nothing but `fetch`,
  * `TextEncoder`, `atob`, and standard JavaScript: no `node:` builtins, no

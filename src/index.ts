@@ -1,5 +1,5 @@
 /**
- * `@sifr-dev/loom` — public entry point.
+ * `@sifr-dev/loom` - public entry point.
  *
  * Import the framework class for embedded use, or the individual pieces when
  * you only need one layer (a GitHub client, the diff engine, the site module).
