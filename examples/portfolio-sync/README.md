@@ -21,7 +21,7 @@ Output on a clean checkout:
 
 ```console
 $ bun run start
-portfolio-sync 0.3.0
+portfolio-sync 1.0.0
 2 projects, complete=true, snapshot sha256:69e39562581d996570dde2ae8206e95164008ee30c8760f97698faf3950e9512
 ada/notes          3 stars v0.2.0       1c4e7a9b2d5f  notes: add incremental search index
 ada/portfolio     12 stars v1.1.0       9f2c1b7a5d3e  feat: publish the case study pages
