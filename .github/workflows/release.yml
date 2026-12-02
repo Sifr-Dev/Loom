@@ -1,5 +1,19 @@
 name: Release
 
+# A tag push is the only path that publishes to npm.
+#
+# The job fails when NPM_TOKEN is absent. A release that quietly does not
+# publish would tell the world a version exists when the registry does not have
+# it, so a missing token is an error, never a warning.
+#
+# Required repository secret:
+#   NPM_TOKEN  an npm automation token with write access to @sifr-dev
+#
+# Required npm account state:
+#   @sifr-dev/loom must be owned by that account, and the package must allow
+#   trusted publishing from this repository (npm rewrites `repository` on the
+#   first provenance publish and refuses a repository that does not match).
+
 on:
   push:
     tags:
@@ -11,84 +25,114 @@ on:
         required: true
 
 permissions:
-  contents: write
-  id-token: write # npm provenance and build attestation
+  contents: write # the GitHub release and its assets
+  id-token: write # npm provenance and the build attestation
+  attestations: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Verify, package, attest, and publish
+    name: Verify, pack, prove, and publish
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the tag
+        uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0
+
+      - name: Require the npm token
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "::error::NPM_TOKEN is not configured. A tag push must publish; add the repository secret and re-run this workflow."
+            exit 1
+          fi
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.5"
 
-      - name: Set up Node (npm publish)
-        uses: actions/setup-node@v4
+      - name: Set up Node for npm
+        uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           registry-url: "https://registry.npmjs.org"
+
+      - name: Check the tag matches the package version
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          package="$(node -p 'require("./package.json").version')"
+          if [ "$version" != "$package" ]; then
+            echo "::error::tag $TAG does not match package version $package"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Verify the tag matches the package version
-        run: |
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
-          version="${tag#v}"
-          package="$(bun -e 'console.log((await Bun.file("package.json").json()).version)')"
-          test "$version" = "$package" || {
-            echo "tag $tag does not match package version $package" >&2
-            exit 1
-          }
-
-      - name: Full verification
+      - name: Typecheck, test, build, and prove determinism
         run: bun run verify
 
       - name: Pack the SDK and CLI
-        run: bun pm pack
+        run: |
+          npm pack --ignore-scripts
+          tgz="sifr-dev-loom-${VERSION}.tgz"
+          test -f "$tgz" || { echo "::error::$tgz was not produced"; exit 1; }
+          echo "TGZ=$tgz" >> "$GITHUB_ENV"
+
+      - name: The tarball ships runtime artifacts and consumer docs only
+        run: |
+          tar -tzf "$TGZ" | grep -q "^package/dist/browser.js$"
+          tar -tzf "$TGZ" | grep -q "^package/dist/index.js$"
+          tar -tzf "$TGZ" | grep -q "^package/dist/cli.js$"
+          tar -tzf "$TGZ" | grep -q "^package/dist/types/browser.d.ts$"
+          tar -tzf "$TGZ" | grep -q "^package/schema/site@1.json$"
+          if tar -tzf "$TGZ" | grep -Eq "^package/(src|tests|fixtures|examples)/"; then
+            echo "::error::the tarball ships development files"
+            exit 1
+          fi
+
+      - name: The tarball installs and imports from a clean directory
+        run: |
+          work="$(mktemp -d)"
+          cd "$work"
+          npm init -y >/dev/null
+          npm install "$GITHUB_WORKSPACE/$TGZ" --no-audit --no-fund
+          bun -e 'const loom = await import("@sifr-dev/loom"); if (typeof loom.createLoom !== "function") throw new Error("createLoom is missing"); if (loom.VERSION !== process.env.VERSION) throw new Error("VERSION does not match the tag")'
+          bun -e 'const site = await import("@sifr-dev/loom/browser"); if (typeof site.renderSiteModule !== "function") throw new Error("renderSiteModule is missing")'
+          bun -e 'const schema = await import("@sifr-dev/loom/schema/site@1.json", { with: { type: "json" } }); if (schema.default.$schema === undefined) throw new Error("the site schema is not valid JSON")'
+          ./node_modules/.bin/loom --version | grep -q "$VERSION"
 
       - name: Checksums
         run: |
-          sha256sum dist/index.js dist/cli.js > SHA256SUMS
-          for tgz in *.tgz; do [ -e "$tgz" ] && sha256sum "$tgz" >> SHA256SUMS; done
+          sha256sum "$TGZ" > SHA256SUMS
           cat SHA256SUMS
 
-      - name: Attest build provenance
-        uses: actions/attest-build-provenance@v1
+      - name: Attest the tarball
+        uses: actions/attest-build-provenance@v4
         with:
-          subject-path: |
-            dist/index.js
-            dist/cli.js
-            *.tgz
+          subject-path: ${{ env.TGZ }}
 
-      - name: Publish to npm (provenance)
+      - name: Publish to npm with provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-            echo "::warning::NPM_TOKEN is not configured; the packed artifact and checksums are attached to the GitHub release, but npm was not published."
-            exit 0
-          fi
-          npm publish --access public --provenance
+        run: npm publish "./$TGZ" --access public --provenance
 
-      - name: Publish the GitHub release
-        uses: softprops/action-gh-release@v2
+      - name: Attach the tarball to the GitHub release
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           generate_release_notes: true
           files: |
-            dist/index.js
-            dist/cli.js
+            ${{ env.TGZ }}
             SHA256SUMS
-            *.tgz
           fail_on_unmatched_files: true
