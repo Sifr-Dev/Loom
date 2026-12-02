@@ -4,7 +4,7 @@
   "description": "TypeScript SDK that turns public GitHub repositories into deterministic snapshots and typed portfolio-site data.",
   "type": "module",
   "license": "MIT",
-  "author": "Mohamed Salahy <264395179+mohamedsalahi@users.noreply.github.com>",
+  "author": "Mohamed Salahy <salahy@tutanota.com>",
   "repository": {
     "type": "git",
     "url": "https://github.com/Sifr-Dev/Loom.git"
@@ -75,7 +75,7 @@
     "demo:serve": "bun src/cli.ts serve --config fixtures/demo.config.json --fixture fixtures/github --store .loom-demo --port 8787 --secret-env LOOM_WEBHOOK_SECRET"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.4.5",
     "typescript": "^7.0.2"
   },
   "bugs": {
