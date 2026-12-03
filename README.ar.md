@@ -229,6 +229,7 @@ type SiteProject = {
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | كل مفتاح إعداد وقيمته الافتراضية والتحقق منه، والخطّافات وإعدادات الخادم. |
 | [docs/VERIFICATION.md](docs/VERIFICATION.md) | طريقة تشغيل الفحوص، والمخرجات المقيسة، وما لا تثبته. |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | الملفات، والتكامل المستمر، وخادم الخطّافات، والبيئة، والاستعادة، والمراقبة. |
+| [docs/ar/](docs/ar/) | النسخ العربية للمستندات الخمسة، صفحة لكل صفحة إنجليزية. |
 
 ## ما لا يفعله
 
