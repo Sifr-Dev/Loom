@@ -146,3 +146,4 @@ describe("bounded enrichment collection", () => {
     expect(changed.diff.summary).toMatchObject({ added: 0, removed: 0, updated: 1 });
   });
 });
+
