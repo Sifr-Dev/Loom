@@ -236,3 +236,4 @@ describe("diff engine", () => {
     expect(diff.changed).toBe(false);
   });
 });
+
