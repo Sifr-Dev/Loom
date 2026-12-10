@@ -126,7 +126,7 @@ export function planTriggers(configs: readonly TriggerConfig[], context: Trigger
             "content-type": "application/json",
             accept: "application/vnd.github+json",
             authorization: token ? "Bearer <redacted>" : "<missing>",
-            "x-github-api-version": "2025-01-06",
+            "x-github-api-version": "2022-11-28",
             ...delivery,
           },
           body: JSON.stringify({
