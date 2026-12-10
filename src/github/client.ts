@@ -58,7 +58,7 @@ export type GetAllResult<T> = {
   notModified: boolean;
 };
 
-const API_VERSION = "2025-01-06";
+const API_VERSION = "2022-11-28";
 const DEFAULT_USER_AGENT = USER_AGENT;
 
 function integer(value: string | null): number | null {
