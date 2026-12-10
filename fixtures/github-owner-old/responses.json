@@ -4,7 +4,7 @@
     "GET /repos/OldOwner/Alpha": {
       "body": {
         "archived": false,
-        "created_at": "2025-01-06T00:00:00Z",
+        "created_at": "2026-01-01T00:00:00Z",
         "default_branch": "main",
         "description": "Alpha under OldOwner",
         "disabled": false,
@@ -27,13 +27,13 @@
           "type": "Organization"
         },
         "private": false,
-        "pushed_at": "2025-01-06T00:00:00Z",
+        "pushed_at": "2026-11-01T00:00:00Z",
         "stargazers_count": 1,
         "subscribers_count": 0,
         "topics": [
           "test"
         ],
-        "updated_at": "2025-01-06T00:00:00Z",
+        "updated_at": "2026-11-01T00:00:00Z",
         "visibility": "public"
       },
       "etag": "\"old-Alpha-meta\""
@@ -43,7 +43,7 @@
         {
           "commit": {
             "author": {
-              "date": "2025-01-06T00:00:00Z",
+              "date": "2026-11-01T00:00:00Z",
               "name": "Old"
             },
             "message": "old Alpha"
@@ -63,7 +63,7 @@
     "GET /repos/OldOwner/Beta": {
       "body": {
         "archived": false,
-        "created_at": "2025-01-06T00:00:00Z",
+        "created_at": "2026-01-01T00:00:00Z",
         "default_branch": "main",
         "description": "Beta under OldOwner",
         "disabled": false,
@@ -86,13 +86,13 @@
           "type": "Organization"
         },
         "private": false,
-        "pushed_at": "2025-01-06T00:00:00Z",
+        "pushed_at": "2026-11-01T00:00:00Z",
         "stargazers_count": 1,
         "subscribers_count": 0,
         "topics": [
           "test"
         ],
-        "updated_at": "2025-01-06T00:00:00Z",
+        "updated_at": "2026-11-01T00:00:00Z",
         "visibility": "public"
       },
       "etag": "\"old-Beta-meta\""
@@ -102,7 +102,7 @@
         {
           "commit": {
             "author": {
-              "date": "2025-01-06T00:00:00Z",
+              "date": "2026-11-01T00:00:00Z",
               "name": "Old"
             },
             "message": "old Beta"

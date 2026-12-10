@@ -34,9 +34,9 @@ function repo(overrides: Partial<RepoSnapshot> = {}): RepoSnapshot {
     archived: false,
     fork: false,
     defaultBranch: "main",
-    createdAt: "2025-01-06T09:00:00Z",
-    updatedAt: "2025-01-06T18:42:00Z",
-    pushedAt: "2025-01-06T18:42:00Z",
+    createdAt: "2026-11-20T09:00:00Z",
+    updatedAt: "2026-11-27T18:42:00Z",
+    pushedAt: "2026-11-27T18:42:00Z",
     htmlUrl: "https://github.com/Sifr-Dev/Stele",
     visibility: "public",
     releases: [],
@@ -110,9 +110,9 @@ describe("snapshot identity", () => {
       payload([
         repo({
           releases: [
-            { id: 1, tag: "v0.1.0", name: null, publishedAt: "2025-01-06T00:00:00Z", prerelease: false, draft: false, url: null },
+            { id: 1, tag: "v0.1.0", name: null, publishedAt: "2026-01-01T00:00:00Z", prerelease: false, draft: false, url: null },
             { id: 3, tag: "v0.3.0", name: null, publishedAt: null, prerelease: false, draft: true, url: null },
-            { id: 2, tag: "v0.2.0", name: null, publishedAt: "2025-01-06T00:00:00Z", prerelease: false, draft: false, url: null },
+            { id: 2, tag: "v0.2.0", name: null, publishedAt: "2026-02-01T00:00:00Z", prerelease: false, draft: false, url: null },
           ],
         }),
       ]),
@@ -152,14 +152,14 @@ describe("snapshot store", () => {
     const snapshot = buildSnapshot(payload([repo()]));
     const first = await store.commit(snapshot, {
       source: snapshot.payload.source,
-      createdAt: "2025-01-06T00:00:00.000Z",
+      createdAt: "2026-11-29T00:00:00.000Z",
     });
     const second = await store.commit(snapshot, {
       source: snapshot.payload.source,
-      createdAt: "2025-01-06T00:00:00.000Z",
+      createdAt: "2026-11-30T00:00:00.000Z",
     });
     expect(first.schema).toBe(MANIFEST_SCHEMA);
-    expect(first.createdAt).toBe("2025-01-06T00:00:00.000Z");
+    expect(first.createdAt).toBe("2026-11-29T00:00:00.000Z");
     expect(second.createdAt).toBe(first.createdAt);
     expect((await store.head())?.id).toBe(snapshot.id);
   });

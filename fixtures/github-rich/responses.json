@@ -4,7 +4,7 @@
     "GET /repos/Sifr-Dev/Loom": {
       "body": {
         "archived": false,
-        "created_at": "2025-01-06T12:00:00Z",
+        "created_at": "2026-11-25T12:00:00Z",
         "default_branch": "main",
         "description": "Public repository synchronization engine with deterministic snapshots",
         "disabled": false,
@@ -31,7 +31,7 @@
           "type": "Organization"
         },
         "private": false,
-        "pushed_at": "2025-01-06T07:15:00Z",
+        "pushed_at": "2026-11-29T07:15:00Z",
         "size": 512,
         "stargazers_count": 7,
         "subscribers_count": 1,
@@ -41,7 +41,7 @@
           "webhook",
           "etag"
         ],
-        "updated_at": "2025-01-06T07:15:00Z",
+        "updated_at": "2026-11-29T07:15:00Z",
         "url": "https://api.github.com/repos/Sifr-Dev/Loom",
         "visibility": "public",
         "watchers": 7,
@@ -61,7 +61,7 @@
             "id": 6001,
             "name": "CI",
             "status": "completed",
-            "updated_at": "2025-01-06T18:45:00Z"
+            "updated_at": "2026-11-27T18:45:00Z"
           }
         ]
       },
@@ -105,7 +105,7 @@
         {
           "body": "Nice commit",
           "commit_id": "1111111111111111111111111111111111111111",
-          "created_at": "2025-01-06T10:00:00Z",
+          "created_at": "2026-11-27T10:00:00Z",
           "html_url": "https://github.com/Sifr-Dev/Loom/commit/1#commitcomment-70001",
           "id": 70001,
           "user": {
@@ -115,7 +115,7 @@
         {
           "body": "Follow-up",
           "commit_id": "1111111111111111111111111111111111111111",
-          "created_at": "2025-01-06T12:00:00Z",
+          "created_at": "2026-11-27T12:00:00Z",
           "html_url": "https://github.com/Sifr-Dev/Loom/commit/1#commitcomment-70002",
           "id": 70002,
           "user": {
@@ -130,7 +130,7 @@
         {
           "commit": {
             "author": {
-              "date": "2025-01-06T07:14:00Z",
+              "date": "2026-11-29T07:14:00Z",
               "name": "Mohamed Salahy"
             },
             "message": "feat: content-addressed snapshot store"
@@ -145,7 +145,7 @@
       "body": [
         {
           "body": "Tracking this",
-          "created_at": "2025-01-06T09:00:00Z",
+          "created_at": "2026-11-26T09:00:00Z",
           "html_url": "https://github.com/Sifr-Dev/Loom/issues/1#issuecomment-80001",
           "id": 80001,
           "issue_url": "https://api.github.com/repos/Sifr-Dev/Loom/issues/1",
@@ -184,7 +184,7 @@
           "id": 32001,
           "name": "Loom 0.1.0",
           "prerelease": false,
-          "published_at": "2025-01-06T06:00:00Z",
+          "published_at": "2026-11-29T06:00:00Z",
           "tag_name": "v0.1.0"
         }
       ],
@@ -193,7 +193,7 @@
     "GET /repos/Sifr-Dev/Stele": {
       "body": {
         "archived": false,
-        "created_at": "2025-01-06T09:00:00Z",
+        "created_at": "2026-11-20T09:00:00Z",
         "default_branch": "main",
         "description": "Docs-as-code static site builder with link, anchor, and contract checks",
         "disabled": false,
@@ -220,7 +220,7 @@
           "type": "Organization"
         },
         "private": false,
-        "pushed_at": "2025-01-06T18:42:00Z",
+        "pushed_at": "2026-11-27T18:42:00Z",
         "size": 512,
         "stargazers_count": 41,
         "subscribers_count": 4,
@@ -229,7 +229,7 @@
           "static-site",
           "bun"
         ],
-        "updated_at": "2025-01-06T18:42:00Z",
+        "updated_at": "2026-11-27T18:42:00Z",
         "url": "https://api.github.com/repos/Sifr-Dev/Stele",
         "visibility": "public",
         "watchers": 41,
@@ -249,7 +249,7 @@
             "id": 6001,
             "name": "CI",
             "status": "completed",
-            "updated_at": "2025-01-06T18:45:00Z"
+            "updated_at": "2026-11-27T18:45:00Z"
           }
         ]
       },
@@ -293,7 +293,7 @@
         {
           "body": "Nice commit",
           "commit_id": "1111111111111111111111111111111111111111",
-          "created_at": "2025-01-06T10:00:00Z",
+          "created_at": "2026-11-27T10:00:00Z",
           "html_url": "https://github.com/Sifr-Dev/Stele/commit/1#commitcomment-70001",
           "id": 70001,
           "user": {
@@ -303,7 +303,7 @@
         {
           "body": "Follow-up",
           "commit_id": "1111111111111111111111111111111111111111",
-          "created_at": "2025-01-06T12:00:00Z",
+          "created_at": "2026-11-27T12:00:00Z",
           "html_url": "https://github.com/Sifr-Dev/Stele/commit/1#commitcomment-70002",
           "id": 70002,
           "user": {
@@ -318,7 +318,7 @@
         {
           "commit": {
             "author": {
-              "date": "2025-01-06T18:41:00Z",
+              "date": "2026-11-27T18:41:00Z",
               "name": "Mohamed Salahy"
             },
             "message": "docs: describe Stele as a Bun program rather than a binary"
@@ -333,7 +333,7 @@
       "body": [
         {
           "body": "Tracking this",
-          "created_at": "2025-01-06T09:00:00Z",
+          "created_at": "2026-11-26T09:00:00Z",
           "html_url": "https://github.com/Sifr-Dev/Stele/issues/1#issuecomment-80001",
           "id": 80001,
           "issue_url": "https://api.github.com/repos/Sifr-Dev/Stele/issues/1",
@@ -372,7 +372,7 @@
           "id": 31002,
           "name": "Stele 0.2.0",
           "prerelease": false,
-          "published_at": "2025-01-06T10:00:00Z",
+          "published_at": "2026-11-26T10:00:00Z",
           "tag_name": "v0.2.0"
         },
         {
@@ -381,7 +381,7 @@
           "id": 31001,
           "name": "Stele 0.1.0",
           "prerelease": false,
-          "published_at": "2025-01-06T16:30:00Z",
+          "published_at": "2026-11-21T16:30:00Z",
           "tag_name": "v0.1.0"
         },
         {
@@ -390,7 +390,7 @@
           "id": 31003,
           "name": "Stele 0.3.0 rc1",
           "prerelease": true,
-          "published_at": "2025-01-06T09:00:00Z",
+          "published_at": "2026-11-27T09:00:00Z",
           "tag_name": "v0.3.0-rc.1"
         }
       ],
