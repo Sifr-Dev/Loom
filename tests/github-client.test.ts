@@ -63,7 +63,7 @@ describe("conditional requests", () => {
     const request = server.requests[0];
     expect(request?.headers.get("authorization")).toBe("Bearer ghp_example_token_value");
     expect(request?.headers.get("user-agent")).toBe("loom-test/1");
-    expect(request?.headers.get("x-github-api-version")).toBe("2025-01-06");
+    expect(request?.headers.get("x-github-api-version")).toBe("2022-11-28");
     expect(request?.headers.get("accept")).toBe("application/vnd.github+json");
   });
 });

@@ -21,9 +21,9 @@ function repo(overrides: Partial<RepoSnapshot> = {}): RepoSnapshot {
     archived: false,
     fork: false,
     defaultBranch: "main",
-    createdAt: "2025-01-06T09:00:00Z",
-    updatedAt: "2025-01-06T18:42:00Z",
-    pushedAt: "2025-01-06T18:42:00Z",
+    createdAt: "2026-11-20T09:00:00Z",
+    updatedAt: "2026-11-27T18:42:00Z",
+    pushedAt: "2026-11-27T18:42:00Z",
     htmlUrl: "https://github.com/Sifr-Dev/Stele",
     visibility: "public",
     releases: [],
@@ -74,10 +74,10 @@ describe("diff engine", () => {
 
   test("a new commit updates the head entity only", () => {
     const before = snapshot([
-      repo({ head: { sha: "a".repeat(40), message: "old", author: "M", committedAt: "2025-01-06", url: "u" } }),
+      repo({ head: { sha: "a".repeat(40), message: "old", author: "M", committedAt: "2026-01-01", url: "u" } }),
     ]);
     const after = snapshot([
-      repo({ head: { sha: "b".repeat(40), message: "new", author: "M", committedAt: "2025-01-06", url: "u" } }),
+      repo({ head: { sha: "b".repeat(40), message: "new", author: "M", committedAt: "2026-02-01", url: "u" } }),
     ]);
     const diff = diffSnapshots(before, after);
     expect(diff.summary.updated).toBe(1);
@@ -90,7 +90,7 @@ describe("diff engine", () => {
       id: 1,
       tag: "v0.2.0",
       name: "0.2.0",
-      publishedAt: "2025-01-06T10:00:00Z",
+      publishedAt: "2026-11-26T10:00:00Z",
       prerelease: false,
       draft: false,
       url: "https://example.test",

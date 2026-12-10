@@ -132,7 +132,7 @@ describe("bounded enrichment collection", () => {
             head_branch: "main",
             head_sha: "1111111111111111111111111111111111111111",
             html_url: "https://github.com/Sifr-Dev/Stele/actions/runs/6001",
-            updated_at: "2025-01-06T19:00:00Z",
+            updated_at: "2026-11-27T19:00:00Z",
           },
         ],
       },

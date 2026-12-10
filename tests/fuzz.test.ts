@@ -52,7 +52,7 @@ function randomRepo(random: () => number, index: number): RepoSnapshot {
     archived: random() > 0.9,
     fork: random() > 0.9,
     defaultBranch: random() > 0.5 ? "main" : "master",
-    createdAt: "2025-01-06T00:00:00Z",
+    createdAt: "2026-01-01T00:00:00Z",
     updatedAt: `2026-0${1 + Math.floor(random() * 9)}-01T00:00:00Z`,
     pushedAt: null,
     htmlUrl: `https://github.com/${fullName}`,
@@ -64,7 +64,7 @@ function randomRepo(random: () => number, index: number): RepoSnapshot {
             sha: `${index}`.repeat(40).slice(0, 40),
             message: `commit ${Math.floor(random() * 10)}`,
             author: "Tester",
-            committedAt: "2025-01-06T00:00:00Z",
+            committedAt: "2026-01-01T00:00:00Z",
             url: `https://github.com/${fullName}/commit/x`,
           }
         : null,
