@@ -303,14 +303,3 @@ credential patterns. A failed verify is a deploy blocker.
 points at. Cache and webhook state are validated and rewritten or quarantined.
 An unknown future schema fails with `schema_unsupported`; the tool never guesses
 at a newer layout.
-
-## Limits
-
-- Polling, not streaming: GitHub has no push channel for repository metadata.
-- Bearer token, not a GitHub App; public reads only by design.
-- One writer per store; the lock is local to one host.
-- Trigger delivery is at-least-once with an idempotency key, not exactly-once
-  across an arbitrary network partition.
-- Secret scanning is pattern-based and is a guardrail, not a proof.
-- `loom export --check` compares bytes; a pretty-printed file is reported as
-  stale by design.

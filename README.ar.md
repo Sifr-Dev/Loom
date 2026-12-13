@@ -231,21 +231,6 @@ type SiteProject = {
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | الملفات، والتكامل المستمر، وخادم الخطّافات، والبيئة، والاستعادة، والمراقبة. |
 | [docs/ar/](docs/ar/) | النسخ العربية للمستندات الخمسة، صفحة لكل صفحة إنجليزية. |
 
-## ما لا يفعله
-
-- **استقصاء، لا بثًا.** لا يوفّر GitHub قناة دفع لبيانات المستودعات الوصفية.
-  يستخدم `watch` و`serve` طلبات شرطية، لكن التشغيل البارد يكلّف طلبًا لكل نقطة
-  نهاية.
-- **لا مستودعات خاصة.** الاستجابات الخاصة والداخلية تُرفض بالسياسة. والمصادقة
-  برمز حامل، لا بتطبيق GitHub ولا بمسار OAuth.
-- **كاتب واحد لكل مخزن.** القفل محلي لجهاز واحد، وليس قفلًا موزعًا بين أجهزة.
-- **تسليم خطّافات مرة على الأقل.** الصندوق الصادر ومفتاح اللقطة يجعلان إعادة
-  المحاولة آمنة، لكن التسليم مرة واحدة بالضبط غير مضمون عبر انقطاع شبكة عشوائي.
-- **مدخل المتصفح لا يخزّن.** يقرأ ويشتق فقط. ويحتفظ المتصفح بالسجل في الذاكرة أو
-  في التخزين الذي يستخدمه الموقع أصلًا.
-
-<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="assets/brand/lockup-horizontal-light.svg"><img src="assets/brand/lockup-horizontal-dark.svg" alt="Sifr" width="240"></picture><br><sub><a href="https://sifr.is-a.dev/p/loom/">Loom</a> · part of <a href="https://sifr.is-a.dev">Sifr</a> · <a href="assets/brand/README.md">Brand assets</a></sub></p>
-
 ## الترخيص
 
 MIT، حقوق النشر 2026 Mohamed Salahy. انظر [LICENSE](LICENSE).

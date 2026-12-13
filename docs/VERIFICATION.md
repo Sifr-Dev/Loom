@@ -118,13 +118,3 @@ The warm phase is 100 polls of unchanged state: 800 conditional requests, 800
 phase. The per-poll cost is the first request plus the cached replay, not a full
 fetch.
 
-## What the checks do not prove
-
-- The fixtures model GitHub. They cannot reproduce every edge case in the live
-  API.
-- A snapshot is content-addressed, not signed. `loom verify` detects corruption,
-  not a malicious writer with access to the store.
-- Secret scanning is pattern-based. It catches the shapes listed in the SDK
-  guide, not every possible secret.
-- The store lock is local to one host. Two hosts writing the same directory are
-  outside the guarantee.
