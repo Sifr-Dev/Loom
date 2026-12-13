@@ -241,23 +241,6 @@ unchanged, `8` store busy.
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Artifacts, CI, the webhook service, environment, recovery, and observability. |
 | [docs/ar/](docs/ar/) | Arabic editions of the five deep documents, one page per English page. |
 
-## What it does not do
-
-- **Polling, not streaming.** GitHub has no push channel for repository
-  metadata. `watch` and `serve` use conditional requests, but a cold run still
-  costs a request per endpoint.
-- **No private repositories.** Private and internal responses are rejected by
-  policy. Authentication is a bearer token, not a GitHub App or OAuth flow.
-- **One writer per store.** The lock is local to one host. It is not a
-  distributed lock across machines.
-- **At-least-once trigger delivery.** The outbox and a snapshot idempotency key
-  make a retry safe; exactly-once is not claimed across an arbitrary network
-  partition.
-- **The browser entry does not persist.** It reads and derives. A browser keeps
-  the record in memory or in whatever storage the site already uses.
-
-<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="assets/brand/lockup-horizontal-light.svg"><img src="assets/brand/lockup-horizontal-dark.svg" alt="Sifr" width="240"></picture><br><sub><a href="https://sifr.is-a.dev/p/loom/">Loom</a> · part of <a href="https://sifr.is-a.dev">Sifr</a> · <a href="assets/brand/README.md">Brand assets</a></sub></p>
-
 ## License
 
 MIT, Copyright 2026 Mohamed Salahy. See [LICENSE](LICENSE).

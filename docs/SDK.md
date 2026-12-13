@@ -304,15 +304,6 @@ outbox is keyed by the snapshot id.
   its value.
 - The store is content-addressed; `loom verify` re-hashes every blob.
 
-## Limits
-
-- Public repositories only, by design.
-- Comment, branch, and workflow history is bounded by `collect.*Limit`.
-- Trigger delivery is at-least-once with an idempotency key, not exactly-once
-  across an arbitrary network partition.
-- The store lock is single-host; there is no distributed lock.
-- The browser entry does not persist. It reads and derives in memory.
-
 ## Example: a separate developer repository
 
 ```ts
