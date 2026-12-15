@@ -1,6 +1,6 @@
 # Loom
 
-<p align="center"><img src="assets/brand/product.svg" alt="Loom" width="64" height="64"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Sifr-Dev/loom/main/.github/banner.svg" alt="Loom" width="72" height="72"></p>
 
 **English** | [العربية](README.ar.md)
 
