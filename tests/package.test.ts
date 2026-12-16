@@ -14,7 +14,7 @@ describe("published package metadata", () => {
     expect(pkg.version).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
     expect(pkg.type).toBe("module");
     expect(pkg.license).toBe("MIT");
-    expect(pkg.sideEffects).toBe(false);
+    expect(pkg.sideEffects).toEqual(["./dist/widgets.js"]);
     expect(pkg.engines.bun).toBeTruthy();
     expect(pkg.repository.url).toContain("Sifr-Dev/Loom");
     expect(pkg.homepage).toContain("Sifr-Dev/Loom");
@@ -38,6 +38,17 @@ describe("published package metadata", () => {
       import: "./dist/browser.js",
       default: "./dist/browser.js",
     });
+    expect(pkg.exports["./render"]).toEqual({
+      types: "./dist/types/render/index.d.ts",
+      import: "./dist/render.js",
+      default: "./dist/render.js",
+    });
+    expect(pkg.exports["./widgets"]).toEqual({
+      types: "./dist/types/widgets/index.d.ts",
+      import: "./dist/widgets.js",
+      default: "./dist/widgets.js",
+    });
+    expect(pkg.exports["./styles.css"]).toBe("./dist/styles.css");
     expect(pkg.exports["./schema/site@1.json"]).toBe("./schema/site@1.json");
     expect(pkg.exports["./package.json"]).toBe("./package.json");
     expect(pkg.publishConfig.access).toBe("public");
@@ -76,7 +87,12 @@ describe("published package metadata", () => {
       expect(existsSync(join(root, "dist", "index.js"))).toBe(true);
       expect(existsSync(join(root, "dist", "browser.js"))).toBe(true);
       expect(existsSync(join(root, "dist", "cli.js"))).toBe(true);
+      expect(existsSync(join(root, "dist", "render.js"))).toBe(true);
+      expect(existsSync(join(root, "dist", "widgets.js"))).toBe(true);
+      expect(existsSync(join(root, "dist", "styles.css"))).toBe(true);
       expect(existsSync(join(root, "dist", "types", "browser.d.ts"))).toBe(true);
+      expect(existsSync(join(root, "dist", "types", "render", "index.d.ts"))).toBe(true);
+      expect(existsSync(join(root, "dist", "types", "widgets", "index.d.ts"))).toBe(true);
     }
   });
 });

@@ -11,6 +11,7 @@ import { SNAPSHOT_FLAGS, runSnapshotCommand } from "./commands/snapshot.ts";
 import { EXPORT_FLAGS, runExportCommand } from "./commands/export.ts";
 import { DOCTOR_FLAGS, runDoctorCommand } from "./commands/doctor.ts";
 import { MIGRATE_FLAGS, runMigrateCommand } from "./commands/migrate.ts";
+import { RENDER_FLAGS, runRenderCommand } from "./commands/render.ts";
 import { VERSION } from "./version.ts";
 
 export { VERSION };
@@ -67,6 +68,11 @@ export const COMMANDS: Record<string, Command> = {
     spec: MIGRATE_FLAGS,
     run: runMigrateCommand,
   },
+  render: {
+    summary: "Render a site record to self-contained static HTML",
+    spec: RENDER_FLAGS,
+    run: runRenderCommand,
+  },
 };
 
 function usage(): string {
@@ -96,6 +102,7 @@ function usage(): string {
     "  loom diff --from HEAD --to remote",
     "  loom export --out site.json        # deterministic site-consumer record",
     "  loom verify --store .loom",
+    "  loom render --input site.json --out ./out --mode pages",
     "  loom doctor --fix                  # offline diagnosis, quarantines bad cache",
   );
   return lines.join("\n");
