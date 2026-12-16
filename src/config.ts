@@ -60,6 +60,14 @@ export type CollectConfig = {
   /** README metadata plus a bounded plain-text excerpt. */
   readme: boolean;
   readmeExcerptChars: number;
+  /** Full clean markdown, sanitized HTML, heading outline, and summary. */
+  readmeRendered: boolean;
+  /** Recent commits on the default branch, newest first. */
+  commits: boolean;
+  commitLimit: number;
+  /** Merged-PR list, open-PR count, and default-branch CI conclusion. */
+  pullRequests: boolean;
+  pullRequestLimit: number;
   /** Branch heads for the default branch and `extraBranches`. */
   branches: boolean;
   branchLimit: number;
@@ -117,6 +125,11 @@ export const DEFAULT_CONFIG: LoomConfig = {
   collect: {
     readme: false,
     readmeExcerptChars: 600,
+    readmeRendered: false,
+    commits: false,
+    commitLimit: 10,
+    pullRequests: false,
+    pullRequestLimit: 5,
     branches: false,
     branchLimit: 10,
     extraBranches: [],
@@ -388,6 +401,11 @@ function parseCollect(value: unknown): CollectConfig {
   return {
     readme: bool("readme"),
     readmeExcerptChars: int("readmeExcerptChars", 0, 20_000),
+    readmeRendered: bool("readmeRendered"),
+    commits: bool("commits"),
+    commitLimit: int("commitLimit", 0, 100),
+    pullRequests: bool("pullRequests"),
+    pullRequestLimit: int("pullRequestLimit", 0, 100),
     branches: bool("branches"),
     branchLimit: int("branchLimit", 1, 100),
     extraBranches,
