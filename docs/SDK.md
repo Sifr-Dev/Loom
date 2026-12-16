@@ -33,10 +33,14 @@ npm install @sifr-dev/loom
 | --- | --- |
 | `@sifr-dev/loom` | Bun 1.1 or newer, Node 20 or newer |
 | `@sifr-dev/loom/browser` | any runtime with `fetch`: page, worker, edge function, Bun, Node |
+| `@sifr-dev/loom/render` | any runtime: pure SSR string functions, zero dependencies |
+| `@sifr-dev/loom/widgets` | a browser (Custom Elements `loom-project-window` / `loom-project-grid`) |
+| `@sifr-dev/loom/styles.css` | any CSS consumer (dark/light, `sifr-tokens.css`-compatible names) |
 | `@sifr-dev/loom/schema/site@1.json` | any JSON consumer |
 | `loom` command | Bun 1.1 or newer |
 
-The package ships `dist/index.js` (ESM), `dist/browser.js`, `dist/cli.js`, and
+The package ships `dist/index.js` (ESM), `dist/browser.js`, `dist/render.js`,
+`dist/widgets.js`, `dist/styles.css`, `dist/cli.js`, and
 declarations in `dist/types`. Reading a config file with
 `Loom.open("loom.config.json")` uses the Bun file API, and `loom serve` uses Bun
 HTTP. In Node, pass a config object to `Loom.open` and run the webhook receiver
@@ -48,6 +52,9 @@ on Bun.
 | --- | --- |
 | `@sifr-dev/loom` | `Loom`, `runSync`, `SnapshotStore`, config, webhooks, triggers, metrics |
 | `@sifr-dev/loom/browser` | config parsing, `GitHubClient`, caches, collection, diff, site record, module renderer |
+| `@sifr-dev/loom/render` | `renderProjectWindow`, `renderProjectGrid`, `renderProjectPage`, `renderShowcaseSlide` (+ grid page/deck), `LOOM_STYLES`, tab/slide scripts |
+| `@sifr-dev/loom/widgets` | `LoomProjectWindowElement`, `LoomProjectGridElement` (registers `loom-project-window` / `loom-project-grid`) |
+| `@sifr-dev/loom/styles.css` | standalone stylesheet for the render output and widgets |
 | `@sifr-dev/loom/schema/site@1.json` | the JSON Schema for `loom/site@1` |
 
 `@sifr-dev/loom/browser` is safe to import in a page, a worker, or an edge
@@ -122,6 +129,103 @@ recorded responses with no network.
 The same entry exports the layers: `GitHubClient`, `computeSnapshot`,
 `buildSiteRecord`, `diffSnapshots`, `renderSiteModule`, `siteDigest`,
 `MemoryCache`, `parseConfig`, `sha256Hex`, and the snapshot types.
+
+## Rendering a site (`@sifr-dev/loom/render` + `widgets`)
+
+The render entry is pure string functions over `loom/site@1` data: no
+runtime dependencies, no clocks, no locale formatting, so the same record
+always renders the same bytes. Text is escaped, URLs outside
+`http`/`https`/`mailto`/fragment/relative are dropped, and README HTML passes
+through the same allowlist sanitizer used for collection.
+
+```ts
+import {
+  renderProjectWindow,   // (project) -> tabbed window HTML fragment
+  renderProjectGrid,     // (projects, options?) -> responsive card grid
+  renderProjectPage,     // (project, options?) -> standalone HTML document
+  renderShowcaseSlide,   // (project, options?) -> one showcase slide
+  renderGridPage,        // (projects, options?) -> standalone grid document
+  renderShowcaseDeck,    // (projects, options?) -> standalone slide deck
+  formatCount,           // 12345 -> "12.3k"
+  formatDate,            // ISO timestamp -> "YYYY-MM-DD" | null
+  LOOM_STYLES,           // the stylesheet, also shipped as styles.css
+} from "@sifr-dev/loom/render";
+import type { RenderOptions } from "@sifr-dev/loom/render";
+
+const page: RenderOptions = {
+  title: "Portfolio",              // document <title> base
+  stylesheetHref: "/styles.css",   // omit to inline LOOM_STYLES instead
+  linkForProject: (p) => `${p.slug}.html`,
+  backHref: "index.html",
+};
+const html = renderProjectPage(record.projects[0], page);
+```
+
+`renderProjectWindow` emits all four panels — Overview, README, Git History,
+Merge / CI — with only the first visible until the inline tab script
+(`LOOM_TABS_SCRIPT`, included by `renderProjectPage`) or the widget activates
+another; tabs support click plus Arrow/Home/End keys with roving tabindex.
+The window ends with an **Open on GitHub →** CTA (plus homepage/release links
+when present). Missing window data renders an explicit empty state; an absent
+CI conclusion reads `no runs`, never a guessed status.
+
+Enable the data the window shows with `collect` (all opt-in and bounded):
+`readmeRendered: true` (markdown, sanitized HTML, headings, summary),
+`commits: true` (recent commits into `recentCommits`), and
+`pullRequests: true` (`openPullRequestCount`, `latestMergedPullRequests`,
+`defaultBranchCiConclusion`). Against the recorded `github-window` fixture
+the suite measures: 3 recent commits, merged PRs #42/#40/#39, 2 open PRs, and
+CI conclusion `success`.
+
+```ts
+const record = await collectSite({
+  repos: ["Sifr-Dev/Stele"],
+  collect: { readme: true, readmeRendered: true, commits: true, pullRequests: true },
+});
+```
+
+Widgets render the identical strings into light DOM, so `styles.css` styles
+both. Importing the entry outside a browser is a no-op (elements register
+only when `customElements` exists); `sideEffects` in `package.json` names
+only `dist/widgets.js` so bundlers keep the registration.
+
+```ts
+import "@sifr-dev/loom/styles.css"; // bundlers; or copy dist/styles.css beside the page and <link> it
+import { LoomProjectGridElement, LoomProjectWindowElement } from "@sifr-dev/loom/widgets";
+
+const win = document.createElement("loom-project-window");
+win.project = record.projects[0]; // set before append, or call win.render()
+document.body.append(win);
+
+const grid = document.createElement("loom-project-grid");
+grid.projects = record.projects;
+document.body.append(grid);
+```
+
+The stylesheet reads `sifr-tokens.css` names (`--sifr-bg`, `--sifr-ink`,
+`--sifr-ultramarine-text`, …) when a site defines them and falls back to its
+own values otherwise; dark values apply under `prefers-color-scheme: dark` or
+a `[data-theme="dark"]` ancestor.
+
+The CLI renders a record without code:
+
+```console
+$ loom render --input site.json --out ./out --mode pages
+loom render: wrote 2 project(s) (pages) to <absolute-out>
+$ loom render --input site.json --out ./out --mode pages --json
+{"ok":true,"mode":"pages","projects":2,"files":3,"out":"<absolute-out>"}
+```
+
+`--mode grid` (default) writes one card index, `pages` writes the index plus
+one `<slug>.html` per project (slugs that are not safe file names are a usage
+error), and `slides` writes a showcase deck; every mode also writes
+`styles.css`. Measured on the recorded 2-project demo record: `pages` —
+`index.html` 8,920 bytes, `loom.html` 13,125, `stele.html` 13,250,
+`styles.css` 7,873; `grid` — `index.html` 8,966 bytes; `slides` —
+`index.html` 10,238 bytes. A tarball consumer importing
+`@sifr-dev/loom/render` and `@sifr-dev/loom/widgets` by specifier gets the
+same functions (`renderProjectWindow` output for the demo record's first
+project is 3,862 bytes with 4 tabs).
 
 ## API
 
@@ -213,6 +317,11 @@ and closes in a `finally`.
   "ownerAliases": {},
   "collect": {
     "readme": true,
+    "readmeRendered": true,
+    "commits": true,
+    "commitLimit": 10,
+    "pullRequests": true,
+    "pullRequestLimit": 5,
     "readmeExcerptChars": 600,
     "branches": true,
     "branchLimit": 10,

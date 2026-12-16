@@ -38,6 +38,9 @@ npm install @sifr-dev/loom
 | --- | --- |
 | `@sifr-dev/loom` | Bun 1.1 or newer, Node 20 or newer |
 | `@sifr-dev/loom/browser` | any runtime with `fetch`: page, worker, edge function, Bun, Node |
+| `@sifr-dev/loom/render` | any runtime: pure string functions, zero dependencies |
+| `@sifr-dev/loom/widgets` | a browser (Custom Elements; safe to import elsewhere) |
+| `@sifr-dev/loom/styles.css` | any CSS consumer |
 | the `loom` command | Bun 1.1 or newer |
 
 `npm install` installs the library. The command is a Bun program: run it with
@@ -50,7 +53,7 @@ A checkout also builds the same artifact as a tarball:
 bun install
 bun run build
 bun pm pack
-bun add ./sifr-dev-loom-1.0.0.tgz
+bun add ./sifr-dev-loom-1.1.0.tgz
 ```
 
 ## Quick start
@@ -147,12 +150,18 @@ type SiteProject = {
   releases: SiteRelease[];       // newest first, non-draft only
   head: SiteHead | null;         // latest commit on the default branch
 
-  readme?: SiteReadme | null;    // only when collect.readme is on
+  readme?: SiteReadme | null;    // only when collect.readme is on; with
+                                 // collect.readmeRendered it also carries
+                                 // markdown, sanitized html, headings, summary
   branches?: SiteBranch[];       // only when collect.branches is on
   commitComments?: SiteComment[];
   issueComments?: SiteComment[];
   workflows?: SiteWorkflow[];
   ci?: SiteCi | null;
+  recentCommits?: SiteCommit[];  // only when collect.commits is on
+  latestMergedPullRequests?: SitePullRequest[]; // only when collect.pullRequests is on
+  openPullRequestCount?: number; // only when collect.pullRequests is on
+  defaultBranchCiConclusion?: string | null;   // null = no CI run recorded
 };
 ```
 
@@ -182,13 +191,79 @@ One exported project, selected fields:
 
 Lists are already ordered: projects by id, releases newest first, topics
 alphabetically. The page never sorts. `readme`, `branches`, `commitComments`,
-`issueComments`, `workflows`, and `ci` appear only when `collect` enables them.
+`issueComments`, `workflows`, and `ci` appear only when `collect` enables them,
+as do the window fields `recentCommits` (`collect.commits`) and
+`latestMergedPullRequests`, `openPullRequestCount`, and
+`defaultBranchCiConclusion` (`collect.pullRequests`).
 The shipped JSON Schema is [`schema/site@1.json`](schema/site@1.json), and the
 suite validates real exports against it.
 
 Enrichment stays on the site: tagline, category, narrative, and other
 hand-written fields are merged by `project.id`. A newly discovered repository
 renders a generic card on the next export with no site source edit.
+
+## Render it
+
+`@sifr-dev/loom/render` turns the record into HTML strings with no runtime
+dependencies. The same input always returns the same bytes; text is escaped,
+unsafe URL schemes are dropped, and README HTML is sanitized:
+
+```ts
+import {
+  renderProjectWindow,
+  renderProjectGrid,
+  renderProjectPage,
+  renderShowcaseSlide,
+  LOOM_STYLES,
+} from "@sifr-dev/loom/render";
+
+const windowHtml = renderProjectWindow(record.projects[0]); // tabbed window
+const gridHtml = renderProjectGrid(record.projects);        // responsive cards
+const pageHtml = renderProjectPage(record.projects[0]);     // standalone page
+const slideHtml = renderShowcaseSlide(record.projects[0]);  // showcase slide
+```
+
+Or use the Custom Elements, which render the same strings into light DOM, and
+link the shipped stylesheet (it reads `--sifr-*` token names when a site
+already defines them, and supports light, `prefers-color-scheme: dark`, and
+`[data-theme="dark"]`):
+
+```html
+<loom-project-window></loom-project-window>
+<loom-project-grid></loom-project-grid>
+
+<script type="module">
+  import "@sifr-dev/loom/styles.css"; // bundlers; otherwise copy dist/styles.css beside the page and <link> it
+  import "@sifr-dev/loom/widgets";
+
+  const windowEl = document.createElement("loom-project-window");
+  windowEl.project = record.projects[0];
+  document.body.append(windowEl);
+
+  const gridEl = document.createElement("loom-project-grid");
+  gridEl.projects = record.projects;
+  document.body.append(gridEl);
+</script>
+```
+
+The window has Overview, README, Git History, and Merge / CI tabs plus an
+**Open on GitHub →** call to action. Set `.project` (window) or `.projects`
+(grid) before appending, or call `.render()` after changing them. From the
+CLI, `loom render` writes a whole static site:
+
+```console
+$ bun src/cli.ts render --input site.json --out ./out --mode pages
+loom render: wrote 2 project(s) (pages) to <absolute-out>
+```
+
+`--mode grid` (the default) writes one index of cards, `pages` writes the
+index plus one tabbed page per project (`<slug>.html`, linked from the
+index), and `slides` writes a showcase deck. Every mode also writes
+`styles.css`. Measured on the recorded demo record above (2 projects,
+`loom/site@1`): `pages` wrote `index.html` (8,920 bytes), `loom.html`
+(13,125), `stele.html` (13,250), and `styles.css` (7,873); `grid` wrote an
+8,966-byte `index.html`; `slides` wrote 10,238 bytes. The JSON form reports
+the same counts: `{"ok":true,"mode":"pages","projects":2,"files":3,"out":"<absolute-out>"}`.
 
 ## How it works
 
@@ -220,6 +295,7 @@ renders a generic card on the next export with no site source edit.
 | `loom watch` | Repeat `sync` on an interval using conditional requests | 0, 1, 6 |
 | `loom serve` | HTTP webhook receiver; verify, queue, sync, dispatch, drain on signal | 0 on clean shutdown |
 | `loom export` | Emit `loom/site@1` JSON or a typed module; `--check` gates a redeploy | 0, 7 stale |
+| `loom render` | Render `site.json` to self-contained HTML (`--mode grid\|pages\|slides`) plus `styles.css` | 0, 2 usage |
 | `loom diff` | Compare `--from` (default `HEAD`) with `--to` (default `remote`) | 0 changed, 7 unchanged |
 | `loom verify` | Re-hash every blob, re-check the manifest, scan for secrets | 0, 3 failed |
 | `loom snapshot` | Read the source and print or write a snapshot without committing | 0 |

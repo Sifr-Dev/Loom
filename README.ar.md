@@ -37,6 +37,9 @@ npm install @sifr-dev/loom
 | --- | --- |
 | `@sifr-dev/loom` | Bun 1.1 أو أحدث، وNode 20 أو أحدث |
 | `@sifr-dev/loom/browser` | أي بيئة توفّر `fetch`: صفحة، عامل ويب، دالة طرفية، Bun، Node |
+| `@sifr-dev/loom/render` | أي بيئة تشغيل: دوال سلاسل نقية، صفر تبعيات |
+| `@sifr-dev/loom/widgets` | متصفح (عناصر مخصصة؛ آمن الاستيراد في غيره) |
+| `@sifr-dev/loom/styles.css` | أي مستهلك لـ CSS |
 | أمر `loom` | Bun 1.1 أو أحدث |
 
 ويبني مجلد الاستنساخ الحزمة نفسها كملف مضغوط:
@@ -45,7 +48,7 @@ npm install @sifr-dev/loom
 bun install
 bun run build
 bun pm pack
-bun add ./sifr-dev-loom-1.0.0.tgz
+bun add ./sifr-dev-loom-1.1.0.tgz
 ```
 
 ## البدء السريع
@@ -140,12 +143,18 @@ type SiteProject = {
   releases: SiteRelease[];       // الأحدث أولًا، غير المسودات فقط
   head: SiteHead | null;         // آخر التزام على الفرع الافتراضي
 
-  readme?: SiteReadme | null;    // فقط عندما يكون collect.readme مفعّلًا
+  readme?: SiteReadme | null;    // فقط عندما يكون collect.readme مفعّلًا؛ ومع
+                                 // collect.readmeRendered يحمل أيضًا markdown
+                                 // وhtml معقّمًا وعناوين وملخصًا
   branches?: SiteBranch[];       // فقط عندما يكون collect.branches مفعّلًا
   commitComments?: SiteComment[];
   issueComments?: SiteComment[];
   workflows?: SiteWorkflow[];
   ci?: SiteCi | null;
+  recentCommits?: SiteCommit[];  // فقط عندما يكون collect.commits مفعّلًا
+  latestMergedPullRequests?: SitePullRequest[]; // فقط عندما يكون collect.pullRequests مفعّلًا
+  openPullRequestCount?: number; // فقط عندما يكون collect.pullRequests مفعّلًا
+  defaultBranchCiConclusion?: string | null;   // null = لا تشغيلات CI مسجلة
 };
 ```
 
@@ -183,6 +192,68 @@ type SiteProject = {
 تُدمج حسب `project.id`. والمستودع المكتشف حديثًا يعرض بطاقة عامة في التصدير
 التالي دون تعديل مصدر الموقع.
 
+## العرض
+
+يحوّل `@sifr-dev/loom/render` السجل إلى سلاسل HTML دون أي تبعيات تشغيل. والمدخل
+نفسه يُنتج دائمًا البايتات نفسها؛ والنصوص مُهرَّبة، وروابط المخططات غير الآمنة
+تُحذف، وHTML الخاص بـ README معقَّم:
+
+```ts
+import {
+  renderProjectWindow,
+  renderProjectGrid,
+  renderProjectPage,
+  renderShowcaseSlide,
+  LOOM_STYLES,
+} from "@sifr-dev/loom/render";
+
+const windowHtml = renderProjectWindow(record.projects[0]); // نافذة بعلامات تبويب
+const gridHtml = renderProjectGrid(record.projects);        // بطاقات متجاوبة
+const pageHtml = renderProjectPage(record.projects[0]);     // صفحة مستقلة
+const slideHtml = renderShowcaseSlide(record.projects[0]);  // شريحة عرض
+```
+
+أو استخدم العناصر المخصصة، التي تعرض السلاسل نفسها في DOM فاتح، واربط ورقة
+الأنماط المنشورة (تقرأ أسماء رموز `--sifr-*` عند تعريف الموقع لها، وتدعم الفاتح
+و`prefers-color-scheme: dark` و`[data-theme="dark"]`):
+
+```html
+<loom-project-window></loom-project-window>
+<loom-project-grid></loom-project-grid>
+
+<script type="module">
+  import "@sifr-dev/loom/styles.css"; // لحزم التجميع؛ وإلا انسخ dist/styles.css بجانب الصفحة واربطه بـ <link>
+  import "@sifr-dev/loom/widgets";
+
+  const windowEl = document.createElement("loom-project-window");
+  windowEl.project = record.projects[0];
+  document.body.append(windowEl);
+
+  const gridEl = document.createElement("loom-project-grid");
+  gridEl.projects = record.projects;
+  document.body.append(gridEl);
+</script>
+```
+
+للنافذة علامات تبويب: نظرة عامة (Overview) وREADME وسجل Git (Git History) ودمج /
+تكامل مستمر (Merge / CI)، وتنتهي بدعوة **Open on GitHub →**. عيّن `.project`
+للنافذة أو `.projects` للشبكة قبل الإلحاق، أو استدعِ `.render()` بعد التعيين.
+ومن واجهة الأوامر يكتب `loom render` موقعًا ثابتًا كاملًا:
+
+```console
+$ bun src/cli.ts render --input site.json --out ./out --mode pages
+loom render: wrote 2 project(s) (pages) to <absolute-out>
+```
+
+الوضع `--mode grid` (الافتراضي) يكتب فهرس بطاقات واحدًا، و`pages` يكتب الفهرس
+وصفحة بعلامات تبويب لكل مشروع (`<slug>.html`، مربوطة من الفهرس)،
+و`slides` يكتب مجموعة شرائح عرض. وكل وضع يكتب أيضًا `styles.css`. مقاسًا على
+سجل العرض المسجّل أعلاه (مشروعان، `loom/site@1`): كتب `pages` الملفات
+`index.html` (8,920 بايت) و`loom.html` (13,125) و`stele.html` (13,250)
+و`styles.css` (7,873)؛ وكتب `grid` ملف `index.html` بحجم 8,966 بايت؛ وكتب
+`slides` ملف 10,238 بايت. والتقرير بصيغة JSON يعطي الأعداد نفسها:
+`{"ok":true,"mode":"pages","projects":2,"files":3,"out":"<absolute-out>"}`.
+
 ## كيف يعمل
 
 - **الحالة العامة فقط.** الرمز يرفع حدّ المعدّل، ولا يمنح إذنًا بقراءة المستودعات
@@ -211,6 +282,7 @@ type SiteProject = {
 | `loom watch` | يعيد `sync` على فاصل زمني بطلبات شرطية | 0، 1، 6 |
 | `loom serve` | مستقبل خطّافات HTTP؛ يتحقق ويصفّ ويزامن ويشغّل ويصرّف عند الإشارة | 0 عند إغلاق نظيف |
 | `loom export` | يصدر `loom/site@1` بصيغة JSON أو وحدة أنواع؛ و`--check` يحكم إعادة النشر | 0، 7 قديم |
+| `loom render` | يعرض `site.json` إلى HTML مكتمل ذاتيًا (`--mode grid\|pages\|slides`) مع `styles.css` | 0، 2 استخدام |
 | `loom diff` | يقارن `--from` (الافتراضي `HEAD`) مع `--to` (الافتراضي `remote`) | 0 تغيّر، 7 بلا تغيّر |
 | `loom verify` | يعيد حساب كل كتلة، ويتحقق من البيان، ويفحص الأسرار | 0، 3 فشل |
 | `loom snapshot` | يقرأ المصدر ويطبع لقطة أو يكتبها دون تثبيت | 0 |
