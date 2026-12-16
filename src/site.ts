@@ -12,7 +12,15 @@ import { digestOf } from "./digest.ts";
 import { resolveRepoAlias } from "./diff.ts";
 import { canonicalRepoKey, resolveOwnerAlias } from "./config.ts";
 import { byCodeUnit } from "./snapshot.ts";
-import type { HeadSnapshot, ReleaseSnapshot, RepoSnapshot, Snapshot, SnapshotError } from "./types.ts";
+import type {
+  CommitSnapshot,
+  HeadSnapshot,
+  MergedPullRequestSnapshot,
+  ReleaseSnapshot,
+  RepoSnapshot,
+  Snapshot,
+  SnapshotError,
+} from "./types.ts";
 
 export const SITE_SCHEMA = "loom/site@1";
 
@@ -40,6 +48,30 @@ export type SiteReadme = {
   htmlUrl: string | null;
   downloadUrl: string | null;
   excerpt: string | null;
+  /** Clean markdown, present only when rendered README collection is on. */
+  markdown?: string;
+  /** Sanitized HTML, present only when rendered README collection is on. */
+  html?: string;
+  /** Heading outline in document order, when rendered collection is on. */
+  headings?: { level: number; text: string }[];
+  /** Bounded plain-text summary, when rendered collection is on. */
+  summary?: string | null;
+};
+
+export type SiteCommit = {
+  sha: string;
+  shortSha: string;
+  message: string;
+  author: string | null;
+  date: string | null;
+  url: string;
+};
+
+export type SitePullRequest = {
+  number: number;
+  title: string;
+  mergedAt: string | null;
+  url: string | null;
 };
 
 export type SiteBranch = {
@@ -120,6 +152,17 @@ export type SiteProject = {
   workflows?: SiteWorkflow[];
   /** Latest CI run on the default branch, when collected. */
   ci?: SiteCi | null;
+  /** Recent commits on the default branch, newest first, when collected. */
+  recentCommits?: SiteCommit[];
+  /** Latest merged pull requests, newest merged first, when collected. */
+  latestMergedPullRequests?: SitePullRequest[];
+  /** Number of open pull requests, when PR signals are collected. */
+  openPullRequestCount?: number;
+  /**
+   * Latest CI conclusion on the default branch (`success`, `failure`, ...),
+   * `null` when no run exists. Present only when PR signals are collected.
+   */
+  defaultBranchCiConclusion?: string | null;
 };
 
 export type SiteRecord = {
@@ -214,6 +257,41 @@ function siteComments(
     .sort((a, b) => byCodeUnit(b.createdAt ?? "", a.createdAt ?? "") || byCodeUnit(String(a.id), String(b.id)));
 }
 
+function siteCommit(commit: CommitSnapshot, ownerAliases: Record<string, string>): SiteCommit {
+  return {
+    sha: commit.sha,
+    shortSha: commit.sha.slice(0, 12),
+    message: commit.message,
+    author: commit.author,
+    date: commit.date,
+    url: rewriteOwnerInUrl(commit.url, ownerAliases) ?? "",
+  };
+}
+
+function siteCommits(repo: RepoSnapshot, ownerAliases: Record<string, string>): SiteCommit[] {
+  return (repo.recentCommits ?? [])
+    .map((commit) => siteCommit(commit, ownerAliases))
+    .sort(
+      (a, b) =>
+        byCodeUnit(b.date ?? "", a.date ?? "") || byCodeUnit(a.sha, b.sha),
+    );
+}
+
+function sitePullRequest(pr: MergedPullRequestSnapshot, ownerAliases: Record<string, string>): SitePullRequest {
+  return {
+    number: pr.number,
+    title: pr.title,
+    mergedAt: pr.mergedAt,
+    url: rewriteOwnerInUrl(pr.url, ownerAliases),
+  };
+}
+
+function sitePullRequests(repo: RepoSnapshot, ownerAliases: Record<string, string>): SitePullRequest[] {
+  return (repo.pullRequests?.latestMerged ?? [])
+    .map((pr) => sitePullRequest(pr, ownerAliases))
+    .sort((a, b) => byCodeUnit(b.mergedAt ?? "", a.mergedAt ?? "") || b.number - a.number);
+}
+
 function siteCi(repo: RepoSnapshot): SiteCi | null {
   if (!repo.ci) return null;
   return {
@@ -274,6 +352,17 @@ export function siteProject(repo: RepoSnapshot, ownerAliases: Record<string, str
                   htmlUrl: repo.readme.htmlUrl,
                   downloadUrl: repo.readme.downloadUrl,
                   excerpt: repo.readme.excerpt,
+                  ...(repo.readme.markdown !== undefined
+                    ? {
+                        markdown: repo.readme.markdown,
+                        html: repo.readme.html,
+                        headings: (repo.readme.headings ?? []).map((heading) => ({
+                          level: heading.level,
+                          text: heading.text,
+                        })),
+                        summary: repo.readme.summary ?? null,
+                      }
+                    : {}),
                 },
         }
       : {}),
@@ -293,6 +382,16 @@ export function siteProject(repo: RepoSnapshot, ownerAliases: Record<string, str
         }
       : {}),
     ...(repo.ci !== undefined ? { ci: siteCi(repo) } : {}),
+    ...(repo.recentCommits ? { recentCommits: siteCommits(repo, ownerAliases) } : {}),
+    ...(repo.pullRequests
+      ? {
+          latestMergedPullRequests: sitePullRequests(repo, ownerAliases),
+          openPullRequestCount: repo.pullRequests.openCount,
+        }
+      : {}),
+    ...(repo.pullRequests !== undefined
+      ? { defaultBranchCiConclusion: repo.ci?.conclusion ?? null }
+      : {}),
   };
 }
 

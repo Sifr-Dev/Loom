@@ -17,7 +17,16 @@ export type HeadSnapshot = {
   url: string;
 };
 
-/** README state: identity plus a bounded plain-text excerpt, never the full blob. */
+export type ReadmeHeadingSnapshot = {
+  level: number;
+  text: string;
+};
+
+/**
+ * README state: identity plus a bounded plain-text excerpt. The rendered
+ * fields (`markdown`, `html`, `headings`, `summary`) are present only when
+ * `collect.readmeRendered` is enabled.
+ */
 export type ReadmeSnapshot = {
   path: string;
   sha: string;
@@ -28,6 +37,36 @@ export type ReadmeSnapshot = {
   downloadUrl: string | null;
   /** First `collect.readmeExcerptChars` characters of the decoded text. */
   excerpt: string | null;
+  /** Clean markdown (line endings normalised), when rendered collection is on. */
+  markdown?: string;
+  /** Sanitized HTML rendered from the markdown, when rendered collection is on. */
+  html?: string;
+  /** Heading outline in document order, when rendered collection is on. */
+  headings?: ReadmeHeadingSnapshot[];
+  /** Bounded plain-text summary, when rendered collection is on. */
+  summary?: string | null;
+};
+
+export type CommitSnapshot = {
+  sha: string;
+  message: string;
+  author: string | null;
+  date: string | null;
+  url: string;
+};
+
+export type MergedPullRequestSnapshot = {
+  number: number;
+  title: string;
+  mergedAt: string | null;
+  url: string | null;
+};
+
+export type PullRequestSnapshot = {
+  /** Number of currently open pull requests. */
+  openCount: number;
+  /** Latest merged pull requests, newest merged first. */
+  latestMerged: MergedPullRequestSnapshot[];
 };
 
 export type BranchSnapshot = {
@@ -111,6 +150,13 @@ export type RepoSnapshot = {
   workflows?: WorkflowSnapshot[];
   /** Latest CI run on the default branch, when `collect.workflows` is enabled. */
   ci?: CiSnapshot | null;
+  /** Recent commits on the default branch, when `collect.commits` is enabled. */
+  recentCommits?: CommitSnapshot[];
+  /**
+   * Merge/PR signals, when `collect.pullRequests` is enabled. The latest
+   * default-branch CI run is carried in `ci` alongside these signals.
+   */
+  pullRequests?: PullRequestSnapshot | null;
 };
 
 export type SnapshotError = {
@@ -123,6 +169,11 @@ export type SnapshotError = {
 
 export type SnapshotSourceCollect = {
   readme: boolean;
+  readmeRendered?: boolean;
+  commits?: boolean;
+  commitLimit?: number;
+  pullRequests?: boolean;
+  pullRequestLimit?: number;
   branches: boolean;
   extraBranches: string[];
   branchLimit: number;
@@ -182,6 +233,8 @@ export type SnapshotStats = {
   commitComments: number;
   issueComments: number;
   workflows: number;
+  commits: number;
+  mergedPullRequests: number;
 };
 
 /** Everything a repo entity owns, excluding the entities modelled separately. */
@@ -193,6 +246,8 @@ export function snapshotStats(payload: SnapshotPayload): SnapshotStats {
   let commitComments = 0;
   let issueComments = 0;
   let workflows = 0;
+  let commits = 0;
+  let mergedPullRequests = 0;
   const languages = new Set<string>();
   for (const repo of payload.repos) {
     releases += repo.releases.length;
@@ -201,6 +256,8 @@ export function snapshotStats(payload: SnapshotPayload): SnapshotStats {
     commitComments += repo.commitComments?.length ?? 0;
     issueComments += repo.issueComments?.length ?? 0;
     workflows += repo.workflows?.length ?? 0;
+    commits += repo.recentCommits?.length ?? 0;
+    mergedPullRequests += repo.pullRequests?.latestMerged.length ?? 0;
     for (const name of Object.keys(repo.languages)) languages.add(name);
   }
   return {
@@ -213,5 +270,7 @@ export function snapshotStats(payload: SnapshotPayload): SnapshotStats {
     commitComments,
     issueComments,
     workflows,
+    commits,
+    mergedPullRequests,
   };
 }

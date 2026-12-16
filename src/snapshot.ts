@@ -56,6 +56,29 @@ export function normalizeSnapshot(payload: SnapshotPayload): SnapshotPayload {
       ...(repo.workflows
         ? { workflows: [...repo.workflows].sort((a, b) => byCodeUnit(String(a.id), String(b.id))) }
         : {}),
+      ...(repo.recentCommits
+        ? {
+            recentCommits: [...repo.recentCommits].sort((a, b) => {
+              const left = a.date ?? "";
+              const right = b.date ?? "";
+              if (left !== right) return left > right ? -1 : 1;
+              return byCodeUnit(a.sha, b.sha);
+            }),
+          }
+        : {}),
+      ...(repo.pullRequests
+        ? {
+            pullRequests: {
+              openCount: repo.pullRequests.openCount,
+              latestMerged: [...repo.pullRequests.latestMerged].sort((a, b) => {
+                const left = a.mergedAt ?? "";
+                const right = b.mergedAt ?? "";
+                if (left !== right) return left > right ? -1 : 1;
+                return b.number - a.number;
+              }),
+            },
+          }
+        : {}),
     }))
     .sort((a, b) => byCodeUnit(a.id, b.id));
 
