@@ -66,13 +66,25 @@ export type { DiffEvent, DiffEventKind, DiffOptions, DiffResult, DiffSummary } f
 export { computeSnapshot, ownerAliasesOf } from "./compute.ts";
 export type { ComputedSnapshot, Logger, RecordedSource, SourceOptions } from "./compute.ts";
 
+export {
+  cleanMarkdown,
+  extractHeadings,
+  isSafeUrl,
+  markdownToHtml,
+  renderReadme,
+  sanitizeHtml,
+  summarizeMarkdown,
+} from "./readme-render.ts";
+export type { ReadmeHeading, ReadmeRenderOptions } from "./readme-render.ts";
 export { buildSiteRecord, SITE_SCHEMA, siteDigest, siteProject } from "./site.ts";
 export type {
   SiteBranch,
   SiteCi,
   SiteComment,
+  SiteCommit,
   SiteHead,
   SiteProject,
+  SitePullRequest,
   SiteReadme,
   SiteRecord,
   SiteRelease,
@@ -88,8 +100,12 @@ export type {
   BranchSnapshot,
   CiSnapshot,
   CommitCommentSnapshot,
+  CommitSnapshot,
   HeadSnapshot,
   IssueCommentSnapshot,
+  MergedPullRequestSnapshot,
+  PullRequestSnapshot,
+  ReadmeHeadingSnapshot,
   ReadmeSnapshot,
   ReleaseSnapshot,
   RepoSnapshot,

@@ -10,7 +10,10 @@ export type EntityKind =
   | "commit-comment"
   | "issue-comment"
   | "workflow"
-  | "ci";
+  | "ci"
+  | "commit"
+  | "pull-request"
+  | "merge-status";
 
 export type Entity = {
   /** Stable id across snapshots: `repo:owner/name`, `release:owner/name@tag`, `head:owner/name`. */
@@ -34,6 +37,8 @@ export function repoFields(repo: RepoSnapshot): Record<string, unknown> {
     issueComments: _issueComments,
     workflows: _workflows,
     ci: _ci,
+    recentCommits: _recentCommits,
+    pullRequests: _pullRequests,
     ...fields
   } = repo;
   return fields;
@@ -75,13 +80,28 @@ export function ciEntityId(repo: string): string {
   return `ci:${repo.toLowerCase()}`;
 }
 
+export function commitEntityId(repo: string, sha: string): string {
+  return `commit:${repo.toLowerCase()}@${sha}`;
+}
+
+export function pullRequestEntityId(repo: string, number: number): string {
+  return `pull-request:${repo.toLowerCase()}@${number}`;
+}
+
+export function mergeStatusEntityId(repo: string): string {
+  return `merge-status:${repo.toLowerCase()}`;
+}
+
 const KIND_BY_PREFIX: readonly [string, EntityKind][] = [
   ["commit-comment:", "commit-comment"],
   ["issue-comment:", "issue-comment"],
+  ["pull-request:", "pull-request"],
+  ["merge-status:", "merge-status"],
   ["release:", "release"],
   ["branch:", "branch"],
   ["workflow:", "workflow"],
   ["readme:", "readme"],
+  ["commit:", "commit"],
   ["head:", "head"],
   ["repo:", "repo"],
   ["ci:", "ci"],
@@ -95,7 +115,15 @@ export function entityKindOf(id: string): EntityKind | null {
 }
 
 /** Entity kinds whose id carries a `@`-separated discriminator after the repo. */
-const AT_KINDS = new Set<EntityKind>(["release", "branch", "commit-comment", "issue-comment", "workflow"]);
+const AT_KINDS = new Set<EntityKind>([
+  "release",
+  "branch",
+  "commit-comment",
+  "issue-comment",
+  "workflow",
+  "commit",
+  "pull-request",
+]);
 
 export function repoOfEntityId(id: string): string | null {
   const kind = entityKindOf(id);
@@ -190,6 +218,45 @@ export function entitiesFromSnapshot(payload: SnapshotPayload): Map<string, Enti
       out.set(
         ciEntityId(repo.id),
         entity("ci", ciEntityId(repo.id), repo.id, { repo: repo.id, ...repo.ci }),
+      );
+    }
+
+    for (const commit of repo.recentCommits ?? []) {
+      out.set(
+        commitEntityId(repo.id, commit.sha),
+        entity("commit", commitEntityId(repo.id, commit.sha), repo.id, {
+          repo: repo.id,
+          ...commit,
+        }),
+      );
+    }
+
+    if (repo.pullRequests) {
+      for (const pr of repo.pullRequests.latestMerged) {
+        out.set(
+          pullRequestEntityId(repo.id, pr.number),
+          entity("pull-request", pullRequestEntityId(repo.id, pr.number), repo.id, {
+            repo: repo.id,
+            ...pr,
+          }),
+        );
+      }
+      out.set(
+        mergeStatusEntityId(repo.id),
+        entity("merge-status", mergeStatusEntityId(repo.id), repo.id, {
+          repo: repo.id,
+          openCount: repo.pullRequests.openCount,
+          ciConclusion: repo.ci?.conclusion ?? null,
+        }),
+      );
+    } else if (repo.pullRequests === null) {
+      out.set(
+        mergeStatusEntityId(repo.id),
+        entity("merge-status", mergeStatusEntityId(repo.id), repo.id, {
+          repo: repo.id,
+          openCount: null,
+          ciConclusion: repo.ci?.conclusion ?? null,
+        }),
       );
     }
   }

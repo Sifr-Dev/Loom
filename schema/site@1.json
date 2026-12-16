@@ -68,7 +68,46 @@
         "size": { "type": "integer", "minimum": 0 },
         "htmlUrl": { "type": ["string", "null"] },
         "downloadUrl": { "type": ["string", "null"] },
-        "excerpt": { "type": ["string", "null"], "maxLength": 20000 }
+        "excerpt": { "type": ["string", "null"], "maxLength": 20000 },
+        "markdown": { "type": "string" },
+        "html": { "type": "string" },
+        "headings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["level", "text"],
+            "properties": {
+              "level": { "type": "integer", "minimum": 1, "maximum": 6 },
+              "text": { "type": "string" }
+            }
+          }
+        },
+        "summary": { "type": ["string", "null"] }
+      }
+    },
+    "commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha", "shortSha", "message", "author", "date", "url"],
+      "properties": {
+        "sha": { "type": "string" },
+        "shortSha": { "type": "string" },
+        "message": { "type": "string" },
+        "author": { "type": ["string", "null"] },
+        "date": { "type": ["string", "null"] },
+        "url": { "type": "string" }
+      }
+    },
+    "pullRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "title", "mergedAt", "url"],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1 },
+        "title": { "type": "string" },
+        "mergedAt": { "type": ["string", "null"] },
+        "url": { "type": ["string", "null"] }
       }
     },
     "branch": {
@@ -170,7 +209,11 @@
         "commitComments": { "type": "array", "items": { "$ref": "#/$defs/comment" } },
         "issueComments": { "type": "array", "items": { "$ref": "#/$defs/comment" } },
         "workflows": { "type": "array", "items": { "$ref": "#/$defs/workflow" } },
-        "ci": { "$ref": "#/$defs/ci" }
+        "ci": { "$ref": "#/$defs/ci" },
+        "recentCommits": { "type": "array", "items": { "$ref": "#/$defs/commit" } },
+        "latestMergedPullRequests": { "type": "array", "items": { "$ref": "#/$defs/pullRequest" } },
+        "openPullRequestCount": { "type": "integer", "minimum": 0 },
+        "defaultBranchCiConclusion": { "type": ["string", "null"] }
       }
     },
     "error": {
