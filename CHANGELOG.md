@@ -3,6 +3,50 @@
 All notable changes are recorded here. The version is the `package.json` and
 `loom --version` value; a release tag must match it.
 
+## [1.1.0] - 2026-12-16
+
+Additive minor release: `loom/site@1` gains optional fields only, and every
+existing export keeps its meaning.
+
+### Added
+
+- GitHub window collection (opt-in via `collect`): `readmeRendered` stores
+  clean markdown, sanitized HTML, a heading outline, and a summary on the
+  README; `commits` stores recent default-branch commits; `pullRequests`
+  stores the open PR count, the latest merged PRs, and the default-branch CI
+  conclusion. On `SiteProject` these appear as `recentCommits`,
+  `latestMergedPullRequests`, `openPullRequestCount`, and
+  `defaultBranchCiConclusion` (plus `markdown`/`html`/`headings`/`summary` on
+  `SiteReadme`). Absent CI is a `null` conclusion, never an invented one.
+- `@sifr-dev/loom/render`: zero-runtime-dependency SSR string renderers over
+  `loom/site@1` — `renderProjectWindow` (Overview / README / Git History /
+  Merge-CI tabs with an "Open on GitHub →" CTA), `renderProjectGrid`,
+  `renderProjectPage`, `renderShowcaseSlide`, `renderGridPage`,
+  `renderShowcaseDeck`, `formatCount`, `formatDate`, `LOOM_STYLES`, and the
+  tab/slide inline scripts. Output is deterministic; text is escaped, unsafe
+  URL schemes are dropped, and README HTML is sanitized.
+- `@sifr-dev/loom/widgets`: `<loom-project-window>` and `<loom-project-grid>`
+  Custom Elements that render the same strings as the render entry into light
+  DOM. Importing the entry outside a browser is safe (elements register only
+  when `customElements` exists).
+- `@sifr-dev/loom/styles.css`: the render stylesheet as a standalone file,
+  using `sifr-tokens.css`-compatible custom property names (`--sifr-*` read
+  when present, `--loom-*` fallbacks), light values by default, and dark
+  values under `prefers-color-scheme: dark` or `[data-theme="dark"]`.
+- `loom render --input site.json --out ./out [--mode grid|pages|slides]
+  [--title …]`: writes self-contained static HTML plus `styles.css`. `pages`
+  writes an index linking one tabbed page per project and rejects slugs that
+  are not safe file names. Measured on the recorded 2-project demo record:
+  `pages` writes `index.html` (8,920 bytes), `loom.html` (13,125),
+  `stele.html` (13,250), and `styles.css` (7,873); `grid` writes an 8,966-byte
+  index; `slides` writes a 10,238-byte deck.
+
+### Changed
+
+- None breaking. `sideEffects` now names `./dist/widgets.js` (the only entry
+  whose import registers Custom Elements); all other entries stay
+  side-effect-free.
+
 ## [1.0.0] - 2025-07-03
 
 The first release with a stability promise. The exported names and the

@@ -1,6 +1,6 @@
 {
   "name": "@sifr-dev/loom",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "TypeScript SDK that turns public GitHub repositories into deterministic snapshots and typed portfolio-site data.",
   "type": "module",
   "license": "MIT",
