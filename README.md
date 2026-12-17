@@ -319,4 +319,4 @@ unchanged, `8` store busy.
 
 ## License
 
-MIT, Copyright 2026 Mohamed Salahy. See [LICENSE](LICENSE).
+MIT, Copyright 2026 Mohamed Salahi. See [LICENSE](LICENSE).
