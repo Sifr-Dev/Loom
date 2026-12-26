@@ -4,7 +4,7 @@
  * It reads the SIFR token names (`--sifr-bg`, `--sifr-ink`, ...) when a site
  * already defines them (see `assets/brand/tokens/sifr-tokens.css`) and falls
  * back to its own light values otherwise. Dark mode follows
- * `prefers-color-scheme`, or an explicit `[data-theme="dark"]` ancestor —
+ * `prefers-color-scheme`, or an explicit `[data-theme="dark"]` ancestor -
  * the same hook the tokens file uses. The build writes this string to
  * `dist/styles.css`, so the inline `<style>` in rendered pages and the
  * standalone file can never drift apart.

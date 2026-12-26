@@ -19,7 +19,7 @@ existing export keeps its meaning.
   `defaultBranchCiConclusion` (plus `markdown`/`html`/`headings`/`summary` on
   `SiteReadme`). Absent CI is a `null` conclusion, never an invented one.
 - `@sifr-dev/loom/render`: zero-runtime-dependency SSR string renderers over
-  `loom/site@1` — `renderProjectWindow` (Overview / README / Git History /
+  `loom/site@1` - `renderProjectWindow` (Overview / README / Git History /
   Merge-CI tabs with an "Open on GitHub →" CTA), `renderProjectGrid`,
   `renderProjectPage`, `renderShowcaseSlide`, `renderGridPage`,
   `renderShowcaseDeck`, `formatCount`, `formatDate`, `LOOM_STYLES`, and the

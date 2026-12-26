@@ -161,8 +161,8 @@ const page: RenderOptions = {
 const html = renderProjectPage(record.projects[0], page);
 ```
 
-`renderProjectWindow` emits all four panels — Overview, README, Git History,
-Merge / CI — with only the first visible until the inline tab script
+`renderProjectWindow` emits all four panels - Overview, README, Git History,
+Merge / CI - with only the first visible until the inline tab script
 (`LOOM_TABS_SCRIPT`, included by `renderProjectPage`) or the widget activates
 another; tabs support click plus Arrow/Home/End keys with roving tabindex.
 The window ends with an **Open on GitHub →** CTA (plus homepage/release links
@@ -219,9 +219,9 @@ $ loom render --input site.json --out ./out --mode pages --json
 `--mode grid` (default) writes one card index, `pages` writes the index plus
 one `<slug>.html` per project (slugs that are not safe file names are a usage
 error), and `slides` writes a showcase deck; every mode also writes
-`styles.css`. Measured on the recorded 2-project demo record: `pages` —
+`styles.css`. Measured on the recorded 2-project demo record: `pages` -
 `index.html` 8,920 bytes, `loom.html` 13,125, `stele.html` 13,250,
-`styles.css` 7,873; `grid` — `index.html` 8,966 bytes; `slides` —
+`styles.css` 7,873; `grid` - `index.html` 8,966 bytes; `slides` -
 `index.html` 10,238 bytes. A tarball consumer importing
 `@sifr-dev/loom/render` and `@sifr-dev/loom/widgets` by specifier gets the
 same functions (`renderProjectWindow` output for the demo record's first
