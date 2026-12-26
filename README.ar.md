@@ -305,6 +305,6 @@ loom render: wrote 2 project(s) (pages) to <absolute-out>
 
 ## الترخيص
 
-MIT، حقوق النشر 2026 Mohamed Salahy. انظر [LICENSE](LICENSE).
+MIT، حقوق النشر 2026 Mohamed Abdullah Salahi. انظر [LICENSE](LICENSE).
 
 </div>

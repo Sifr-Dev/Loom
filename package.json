@@ -4,7 +4,7 @@
   "description": "TypeScript SDK that turns public GitHub repositories into deterministic snapshots and typed portfolio-site data.",
   "type": "module",
   "license": "MIT",
-  "author": "Mohamed Salahy <salahy@tutanota.com>",
+  "author": "Mohamed Abdullah Salahi <mohamed@salahi.dev>",
   "repository": {
     "type": "git",
     "url": "https://github.com/Sifr-Dev/Loom.git"
